@@ -34,7 +34,9 @@
     --bg: #243438;
     --ink: #F2EFE8;
     --primary: #39C5BB;
+    --primary-rgb: 57, 197, 187;
     --accent: #E12885;
+    --accent-rgb: 225, 40, 133;
     --title-color: #365A5D;
     --graph-color: #2B4549;
     --controls-bg: rgba(0, 0, 0, 0.28);
@@ -623,6 +625,324 @@
     letter-spacing: 0.08em;
     color: var(--primary);
   }
+
+  /* ==========================================
+     Rounded Frame Mode (modern curved screen + pure black outer bezel)
+     ========================================== */
+  html.rounded-frame,
+  body.rounded-frame {
+    background: #000000;
+  }
+
+  body.rounded-frame #dap-root,
+  body.rounded-frame .overlay {
+    inset: 3px;
+    width: auto;
+    height: auto;
+    border-radius: clamp(22px, 5vmin, 34px);
+    overflow: hidden;
+  }
+
+  body.rounded-frame #dap-root {
+    --deck-pad-x: 16px;
+    --deck-bottom: 14px;
+  }
+
+  body.rounded-frame #dap-root.landscape {
+    --deck-pad-x: 24px;
+    --deck-bottom: 12px;
+  }
+
+  body.rounded-frame #topbar {
+    padding: 2px 22px 0;
+  }
+
+  body.rounded-frame #gesture-hint {
+    left: 22px;
+    right: 22px;
+  }
+
+  body.rounded-frame .overlay {
+    padding: 22px 24px;
+  }
+
+  /* ==========================================
+     Wireframe Neon Mode (pure #000000 + hollow line-art + Pattern B dimming)
+     ========================================== */
+  html.neon-mode,
+  body.neon-mode {
+    background: #000000;
+  }
+
+  /* Pattern B dimming targets active UI layers while keeping #idle-sleep night-light vibrant */
+  body.neon-mode #topbar,
+  body.neon-mode #gesture-hint,
+  body.neon-mode #spectrum-canvas,
+  body.neon-mode #title-mover,
+  body.neon-mode #deck {
+    filter: saturate(var(--neon-sat, 1)) brightness(var(--neon-bright, 1));
+  }
+
+  /* Fixed top-aligned title stage (no rising/line-feed animation in neon mode) */
+  body.neon-mode #title-mover {
+    bottom: auto;
+    top: 4px;
+    transition: none;
+  }
+
+  body.neon-mode #title-block {
+    filter: none;
+    color: #000000;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.036em var(--title-color);
+    text-shadow: none;
+  }
+
+  body.neon-mode .t-char {
+    visibility: visible;
+    color: #000000;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.036em rgba(78, 86, 96, 0.38);
+    text-shadow: none;
+    transition: -webkit-text-stroke-color 140ms ease, text-shadow 140ms ease;
+  }
+
+  body.neon-mode .t-char.t-kanji {
+    font-weight: 760;
+    -webkit-text-stroke: 0.025em rgba(78, 86, 96, 0.38);
+  }
+
+  /* Lit neon tube character */
+  body.neon-mode .t-char.visible {
+    -webkit-text-stroke-color: var(--title-color);
+    text-shadow:
+      0 0 8px rgba(var(--primary-rgb), 0.72),
+      0 0 22px rgba(var(--primary-rgb), 0.34);
+  }
+
+  /* Sequential neon ignition buzz (no scramble, no rise) */
+  body.neon-mode .t-char.neon-igniting {
+    animation: mikuNeonIgnite 240ms steps(1, end) forwards;
+  }
+
+  @keyframes mikuNeonIgnite {
+    0%   { opacity: 0.18; filter: brightness(0.70); }
+    18%  { opacity: 1.00; filter: brightness(1.12); }
+    34%  { opacity: 0.28; filter: brightness(0.75); }
+    56%  { opacity: 1.00; filter: brightness(1.30); }
+    82%  { opacity: 0.94; filter: brightness(1.04); }
+    100% { opacity: 1.00; filter: brightness(1.00); }
+  }
+
+  /* Random neon tube flicker-out (replaces scatter drop on periodic reset & sleep) */
+  body.neon-mode .t-char.neon-flicker-0 {
+    animation: mikuNeonFlickerOff0 var(--flicker-dur, 560ms) linear var(--flicker-delay, 0ms) forwards;
+  }
+  body.neon-mode .t-char.neon-flicker-1 {
+    animation: mikuNeonFlickerOff1 var(--flicker-dur, 600ms) linear var(--flicker-delay, 0ms) forwards;
+  }
+  body.neon-mode .t-char.neon-flicker-2 {
+    animation: mikuNeonFlickerOff2 var(--flicker-dur, 520ms) linear var(--flicker-delay, 0ms) forwards;
+  }
+
+  @keyframes mikuNeonFlickerOff0 {
+    0%   { opacity: 1; }
+    14%  { opacity: 0.12; }
+    24%  { opacity: 1; }
+    36%  { opacity: 0.08; }
+    48%  { opacity: 0.85; }
+    60%  { opacity: 0.05; }
+    72%  { opacity: 0.45; }
+    84%, 100% { opacity: 0; }
+  }
+
+  @keyframes mikuNeonFlickerOff1 {
+    0%   { opacity: 1; }
+    18%  { opacity: 0.05; }
+    30%  { opacity: 0.95; }
+    42%  { opacity: 0.10; }
+    55%  { opacity: 1; }
+    68%  { opacity: 0.04; }
+    78%  { opacity: 0.35; }
+    88%, 100% { opacity: 0; }
+  }
+
+  @keyframes mikuNeonFlickerOff2 {
+    0%   { opacity: 1; }
+    12%  { opacity: 0.20; }
+    22%  { opacity: 1; }
+    38%  { opacity: 0.06; }
+    50%  { opacity: 0.70; }
+    64%  { opacity: 0.02; }
+    74%  { opacity: 0.48; }
+    86%, 100% { opacity: 0; }
+  }
+
+  /* During idle sleep, hide unlit title tubes completely so night-light message owns the stage */
+  body.neon-mode #dap-root.idle-sleep .t-char:not(.neon-flicker-0):not(.neon-flicker-1):not(.neon-flicker-2) {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  /* Hollow wireframe neon artist name (black interior masks spectrum bars behind it) */
+  body.neon-mode #artist-name,
+  body.neon-mode #artist-name-clone {
+    color: #000000;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 2.1px var(--title-color);
+    text-shadow:
+      0 0 8px rgba(var(--primary-rgb), 0.65),
+      0 0 18px rgba(var(--primary-rgb), 0.28);
+  }
+
+  body.neon-mode #dap-root.landscape #artist-name,
+  body.neon-mode #dap-root.landscape #artist-name-clone {
+    -webkit-text-stroke: 1.7px var(--title-color);
+  }
+
+  body.neon-mode #topbar .top-pill,
+  body.neon-mode #topbar .top-quality {
+    text-shadow: 0 0 8px rgba(var(--primary-rgb), 0.68);
+  }
+
+  /* Hollow wireframe neon cursor */
+  body.neon-mode #type-cursor {
+    background: transparent;
+    border: 2px solid var(--accent);
+    box-shadow:
+      0 0 8px rgba(var(--accent-rgb), 0.88),
+      inset 0 0 4px rgba(var(--accent-rgb), 0.42),
+      0 0 20px rgba(var(--accent-rgb), 0.44);
+  }
+
+  /* Translucent dark glass pill + wireframe neon outline */
+  body.neon-mode #controls {
+    background: rgba(0, 0, 0, 0.86);
+    box-shadow:
+      inset 0 0 0 1.5px rgba(var(--primary-rgb), 0.70),
+      0 0 16px rgba(var(--primary-rgb), 0.16);
+    transition: box-shadow 520ms ease;
+  }
+
+  body.neon-mode #pill-progress {
+    background: rgba(var(--primary-rgb), 0.11);
+    transition: opacity 520ms ease;
+  }
+
+  body.neon-mode #pill-head {
+    width: 2.5px;
+    box-shadow:
+      0 0 8px rgba(var(--accent-rgb), 0.95),
+      0 0 18px rgba(var(--accent-rgb), 0.55);
+    transition: box-shadow 520ms ease, opacity 520ms ease;
+  }
+
+  /* Hollow wireframe Play / Pause icon */
+  body.neon-mode #icon-play,
+  body.neon-mode #icon-pause rect {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2.6;
+    stroke-linejoin: round;
+  }
+
+  body.neon-mode #btn-play svg {
+    filter:
+      drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.82))
+      drop-shadow(0 0 14px rgba(var(--accent-rgb), 0.36));
+    transition: filter 520ms ease;
+  }
+
+  /* Double-ring wireframe neon cassette reels */
+  .neon-tape-inner { display: none; }
+  body.neon-mode .neon-tape-inner { display: block; }
+  body.neon-mode #left-tape-ring,
+  body.neon-mode #right-tape-ring {
+    stroke-width: 1.8;
+  }
+  body.neon-mode .reel-svg {
+    filter: drop-shadow(0 0 5px rgba(var(--primary-rgb), 0.48));
+    transition: filter 520ms ease;
+  }
+
+  body.neon-mode #longpress-bar.charging {
+    box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.85);
+  }
+
+  /* Pattern B: Idle-sleep flicker-out for time & artist + unlit glass tubes + night-light message */
+  body.neon-mode #dap-root.idle-sleep #time-readout {
+    transform: translate(-50%, 0px);
+    animation: mikuNeonFlickerOff1 520ms linear 120ms forwards;
+  }
+
+  body.neon-mode #dap-root.idle-sleep #artist-row {
+    transform: none;
+    animation: mikuNeonFlickerOff0 540ms linear 90ms forwards;
+  }
+
+  body.neon-mode #dap-root.idle-sleep #controls {
+    box-shadow: inset 0 0 0 1.2px rgba(96, 106, 116, 0.42);
+  }
+
+  body.neon-mode #dap-root.idle-sleep #pill-progress {
+    opacity: 0;
+  }
+
+  body.neon-mode #dap-root.idle-sleep #pill-head {
+    box-shadow: none;
+    opacity: 0.45;
+  }
+
+  body.neon-mode #dap-root.idle-sleep #btn-play svg,
+  body.neon-mode #dap-root.idle-sleep .reel-svg {
+    filter: none;
+  }
+
+  /* Night-light standby message (glows softly in the dark while tubes are unlit) */
+  body.neon-mode #idle-sleep-main {
+    color: var(--title-color);
+    opacity: 0.78;
+    text-shadow:
+      0 0 10px rgba(var(--primary-rgb), 0.58),
+      0 0 24px rgba(var(--primary-rgb), 0.26);
+    animation: mikuNightLightBreath 3.6s ease-in-out infinite;
+  }
+
+  body.neon-mode #idle-sleep-sub {
+    color: var(--ink);
+    opacity: 0.36;
+  }
+
+  @keyframes mikuNightLightBreath {
+    0%, 100% { opacity: 0.68; }
+    50%      { opacity: 0.88; }
+  }
+
+  body.neon-mode .ov-head {
+    border-bottom-color: var(--primary);
+    box-shadow: 0 2px 12px -4px rgba(var(--primary-rgb), 0.55);
+  }
+
+  body.neon-mode .item-tag {
+    text-shadow: 0 0 8px rgba(var(--primary-rgb), 0.55);
+  }
+
+  body.neon-mode .item-tag.warn {
+    text-shadow: 0 0 8px rgba(var(--accent-rgb), 0.65);
+  }
+
+  /* Neon rim when both Rounded Frame & Wireframe Neon are active */
+  body.rounded-frame.neon-mode #dap-root,
+  body.rounded-frame.neon-mode .overlay {
+    box-shadow:
+      inset 0 0 0 1.5px rgba(var(--primary-rgb), 0.62),
+      inset 0 0 14px rgba(var(--primary-rgb), 0.14);
+    transition: box-shadow 520ms ease;
+  }
+
+  body.rounded-frame.neon-mode #dap-root.idle-sleep {
+    box-shadow: inset 0 0 0 1.2px rgba(96, 106, 116, 0.36);
+  }
 </style>
 </head>
 <body>
@@ -680,6 +1000,7 @@
           <svg class="reel-svg" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="46" fill="none" stroke="var(--ink)" stroke-width="2.2" />
             <circle id="left-tape-ring" cx="50" cy="50" r="35" fill="none" stroke="var(--primary)" stroke-width="4.5" />
+            <circle id="left-tape-ring-inner" class="neon-tape-inner" cx="50" cy="50" r="31.5" fill="none" stroke="var(--primary)" stroke-width="1.5" />
             <g id="left-rotor" transform="rotate(0 50 50)">
               <circle cx="50" cy="50" r="17" fill="none" stroke="var(--ink)" stroke-width="2" />
               <line x1="50" y1="33" x2="50" y2="38" stroke="var(--ink)" stroke-width="2.2" />
@@ -707,6 +1028,7 @@
           <svg class="reel-svg" viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="46" fill="none" stroke="var(--ink)" stroke-width="2.2" />
             <circle id="right-tape-ring" cx="50" cy="50" r="28" fill="none" stroke="var(--primary)" stroke-width="4.5" />
+            <circle id="right-tape-ring-inner" class="neon-tape-inner" cx="50" cy="50" r="24.5" fill="none" stroke="var(--primary)" stroke-width="1.5" />
             <g id="right-rotor" transform="rotate(0 50 50)">
               <circle cx="50" cy="50" r="17" fill="none" stroke="var(--ink)" stroke-width="2" />
               <line x1="50" y1="33" x2="50" y2="38" stroke="var(--ink)" stroke-width="2.2" />
@@ -781,6 +1103,14 @@
     <button class="set-item" id="set-cursor-mode">
       <span>カーソル連動モード（BEAT / BPM）</span>
       <span class="item-tag" id="tag-cursor-mode">BEAT</span>
+    </button>
+    <button class="set-item" id="set-rounded">
+      <span>角丸フレーム表示（外周ブラック）</span>
+      <span class="item-tag" id="tag-rounded">OFF</span>
+    </button>
+    <button class="set-item" id="set-neon">
+      <span>線画ネオンモード（黒背景・点滅演出）</span>
+      <span class="item-tag" id="tag-neon">OFF</span>
     </button>
     <button class="set-item" id="set-sys">
       <span>Android システム設定</span>
@@ -886,7 +1216,90 @@
     return mixLinearRgb(bgHex, useAnchor, (lo + hi) * 0.5);
   }
 
+  function rgbToHsl(r, g, b) {
+    const rn = r / 255, gn = g / 255, bn = b / 255;
+    const max = Math.max(rn, gn, bn);
+    const min = Math.min(rn, gn, bn);
+    const l = (max + min) / 2;
+    if (max === min) return [0, 0, l];
+    const d = max - min;
+    const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    let h;
+    if (max === rn) h = ((gn - bn) / d + (gn < bn ? 6 : 0)) / 6;
+    else if (max === gn) h = ((bn - rn) / d + 2) / 6;
+    else h = ((rn - gn) / d + 4) / 6;
+    return [h * 360, s, l];
+  }
+
+  function hslToHex(h, s, l) {
+    const hn = (((h % 360) + 360) % 360) / 360;
+    const hue2rgb = (p, q, t) => {
+      let tt = t;
+      if (tt < 0) tt += 1;
+      if (tt > 1) tt -= 1;
+      if (tt < 1 / 6) return p + (q - p) * 6 * tt;
+      if (tt < 1 / 2) return q;
+      if (tt < 2 / 3) return p + (q - p) * (2 / 3 - tt) * 6;
+      return p;
+    };
+    let r, g, b;
+    if (s === 0) {
+      r = g = b = l;
+    } else {
+      const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      const p = 2 * l - q;
+      r = hue2rgb(p, q, hn + 1 / 3);
+      g = hue2rgb(p, q, hn);
+      b = hue2rgb(p, q, hn - 1 / 3);
+    }
+    return rgbToHex(Math.round(r * 255), Math.round(g * 255), Math.round(b * 255));
+  }
+
+  function resolveNeonPalette(bgHex) {
+    const { r, g, b } = hexToRgb(bgHex);
+    const [h, s] = rgbToHsl(r, g, b);
+
+    let primary;
+    let neonHue;
+    if (s < 0.14) {
+      // Neutral/monochrome cover art -> iconic MIKU neon cyan
+      primary = '#00F5E9';
+      neonHue = 176;
+    } else {
+      neonHue = h;
+      // Lift lightness slightly in deep blue/indigo/violet range so neon text stays vivid on pure black
+      let targetL = 0.57;
+      if (neonHue >= 210 && neonHue <= 285) targetL = 0.65;
+      else if (neonHue >= 45 && neonHue <= 165) targetL = 0.54;
+      primary = hslToHex(neonHue, 1.0, targetL);
+    }
+
+    // Pick contrasting neon accent (vivid neon pink by default, neon cyan if jacket hue is pink/red)
+    const isPinkOrRed = (neonHue >= 295 || neonHue <= 22);
+    const accent = isPinkOrRed ? '#00F5E9' : '#FF2E97';
+
+    const titleColor = mixLinearRgb(primary, '#FFFFFF', 0.14);
+    const graphColor = mixLinearRgb('#000000', primary, 0.34);
+    const graphTopColor = mixLinearRgb('#000000', primary, 0.78);
+    const { r: pr, g: pg, b: pb } = hexToRgb(primary);
+
+    return {
+      bg: '#000000',
+      ink: '#F4F7FA',
+      primary,
+      accent,
+      titleColor,
+      graphColor,
+      graphTopColor,
+      controlsBg: 'rgba(255, 255, 255, 0.055)',
+      pillFill: `rgba(${pr}, ${pg}, ${pb}, 0.17)`
+    };
+  }
+
   function resolvePalette(bgHex) {
+    if (typeof state !== 'undefined' && state.neonMode) {
+      return resolveNeonPalette(bgHex);
+    }
     const crDark  = contrastRatio(bgHex, OFFICIAL.DARK);
     const crLight = contrastRatio(bgHex, OFFICIAL.LIGHT);
     const ink = crLight >= crDark ? OFFICIAL.LIGHT : OFFICIAL.DARK;
@@ -939,8 +1352,12 @@
     const r = document.documentElement.style;
     r.setProperty('--bg', p.bg);
     r.setProperty('--ink', p.ink);
+    const { r: pr, g: pg, b: pb } = hexToRgb(p.primary);
+    const { r: ar, g: ag, b: ab } = hexToRgb(p.accent);
     r.setProperty('--primary', p.primary);
+    r.setProperty('--primary-rgb', `${pr}, ${pg}, ${pb}`);
     r.setProperty('--accent', p.accent);
+    r.setProperty('--accent-rgb', `${ar}, ${ag}, ${ab}`);
     r.setProperty('--title-color', p.titleColor);
     r.setProperty('--graph-color', p.graphColor);
     r.setProperty('--controls-bg', p.controlsBg);
@@ -978,6 +1395,15 @@
     return { pkg: '', label: '' };
   }
 
+  function loadBoolPref(key, fallback) {
+    try {
+      const saved = localStorage.getItem(key);
+      if (saved === '1' || saved === 'true') return true;
+      if (saved === '0' || saved === 'false') return false;
+    } catch (_) {}
+    return fallback;
+  }
+
   const state = {
     isNative: typeof window.MikuNative !== 'undefined',
     forceDemo: false,
@@ -999,6 +1425,8 @@
     durationMs: DEMO_TRACKS[0].durationMs,
     lastTickMs: performance.now(),
     cursorMode: loadCursorModePref(),
+    roundedFrame: loadBoolPref('miku_rounded_frame', false),
+    neonMode: loadBoolPref('miku_neon_mode', false),
     cursorLitUntil: 0,
     cursorNextAllowMs: 0,
     kickPeak: 0.12,
@@ -1061,7 +1489,9 @@
     leftRotor: document.getElementById('left-rotor'),
     rightRotor: document.getElementById('right-rotor'),
     leftTape: document.getElementById('left-tape-ring'),
+    leftTapeInner: document.getElementById('left-tape-ring-inner'),
     rightTape: document.getElementById('right-tape-ring'),
+    rightTapeInner: document.getElementById('right-tape-ring-inner'),
     iconPlay: document.getElementById('icon-play'),
     iconPause: document.getElementById('icon-pause'),
     btnPlay: document.getElementById('btn-play'),
@@ -1082,6 +1512,8 @@
     tagBt: document.getElementById('tag-bt'),
     tagMusicApp: document.getElementById('tag-music-app'),
     tagCursorMode: document.getElementById('tag-cursor-mode'),
+    tagRounded: document.getElementById('tag-rounded'),
+    tagNeon: document.getElementById('tag-neon'),
     tagDemo: document.getElementById('tag-demo')
   };
 
@@ -1147,6 +1579,43 @@
       localStorage.setItem('miku_cursor_mode', state.cursorMode);
     } catch (_) {}
     syncCursorModeUI();
+  }
+
+  function syncVisualModesUI() {
+    document.documentElement.classList.toggle('rounded-frame', state.roundedFrame);
+    document.body.classList.toggle('rounded-frame', state.roundedFrame);
+    document.documentElement.classList.toggle('neon-mode', state.neonMode);
+    document.body.classList.toggle('neon-mode', state.neonMode);
+    if (els.tagRounded) {
+      els.tagRounded.textContent = state.roundedFrame ? 'ON' : 'OFF';
+    }
+    if (els.tagNeon) {
+      els.tagNeon.textContent = state.neonMode ? 'ON' : 'OFF';
+    }
+  }
+
+  function toggleRoundedFrame() {
+    state.roundedFrame = !state.roundedFrame;
+    try {
+      localStorage.setItem('miku_rounded_frame', state.roundedFrame ? '1' : '0');
+    } catch (_) {}
+    syncVisualModesUI();
+    updateOrientation();
+  }
+
+  function toggleNeonMode() {
+    state.neonMode = !state.neonMode;
+    try {
+      localStorage.setItem('miku_neon_mode', state.neonMode ? '1' : '0');
+    } catch (_) {}
+    syncVisualModesUI();
+    applyPalette(state.bgHex);
+    state.lastRenderedSat = -1;
+    syncDeckUI();
+    if (!typer.idleSleeping) {
+      clearTypeTimer();
+      layoutTitle(true);
+    }
   }
 
   const measureCanvas = document.createElement('canvas');
@@ -1257,12 +1726,28 @@
     dropping: false,
     idleSleeping: false,
     scrambling: false,
+    igniting: false,
     pushOffsetY: 0,
     currentTitle: ''
   };
 
+  function clearCharAnimState(el, charText) {
+    el.classList.remove(
+      'visible', 'converting', 'falling',
+      'neon-igniting', 'neon-flicker-0', 'neon-flicker-1', 'neon-flicker-2'
+    );
+    el.style.transform = '';
+    el.style.opacity = '';
+    el.style.removeProperty('--drop-delay');
+    el.style.removeProperty('--drop-dur');
+    el.style.removeProperty('--flicker-delay');
+    el.style.removeProperty('--flicker-dur');
+    if (typeof charText === 'string') el.textContent = charText;
+  }
+
   function setTitlePushOffset(px, instant) {
-    typer.pushOffsetY = Math.max(0, px);
+    const effectivePx = state.neonMode ? 0 : Math.max(0, px);
+    typer.pushOffsetY = effectivePx;
     if (instant) {
       els.titleMover.style.transition = 'none';
     }
@@ -1294,8 +1779,9 @@
   }
 
   function revealLinesUpTo(lineIdx) {
+    const showAll = state.neonMode;
     for (let i = 0; i < typer.lineEls.length; i++) {
-      typer.lineEls[i].classList.toggle('revealed', i <= lineIdx);
+      typer.lineEls[i].classList.toggle('revealed', showAll || i <= lineIdx);
     }
   }
 
@@ -1363,22 +1849,30 @@
       typer.dropping = false;
       typer.idleSleeping = false;
       typer.scrambling = false;
+      typer.igniting = false;
       els.root.classList.remove('idle-sleep');
       if (els.idleSleep) els.idleSleep.classList.remove('visible');
       setTitlePushOffset(0, true);
       for (const item of typer.spans) {
-        item.el.classList.remove('visible', 'converting', 'falling');
-        item.el.style.transform = '';
-        item.el.style.opacity = '';
-        item.el.textContent = item.char;
+        clearCharAnimState(item.el, item.char);
       }
       revealLinesUpTo(0);
-      positionCursor();
-      scheduleNextChar(true);
+      if (!state.isPlaying) {
+        // When paused, display full title statically so switching modes or loading paused stays clean
+        typer.index = typer.spans.length;
+        for (const item of typer.spans) {
+          item.el.classList.add('visible');
+        }
+        revealLinesUpTo(Math.max(0, typer.lineEls.length - 1));
+        positionCursor();
+      } else {
+        positionCursor();
+        scheduleNextChar(true);
+      }
     } else {
       if (typer.idleSleeping) {
         for (const item of typer.spans) {
-          item.el.classList.remove('visible', 'converting', 'falling');
+          clearCharAnimState(item.el, item.char);
         }
         els.cursor.classList.remove('active', 'blinking');
         return;
@@ -1390,7 +1884,7 @@
       revealLinesUpTo(activeLine);
       setTitlePushOffset(0, true);
       positionCursor();
-      if (typer.holding) {
+      if (typer.holding && !state.neonMode) {
         const blockH = els.titleBlock.getBoundingClientRect().height;
         setTitlePushOffset(Math.max(0, stageH - blockH), true);
       }
@@ -1427,7 +1921,6 @@
 
     const lineEl = typer.lineEls[lineIdx] || typer.lineEls[0];
     const lineRect = lineEl.getBoundingClientRect();
-    // Align cursor bottom flush with the visual bottom/baseline of the glyphs (lower side)
     const bottomPx = (lineRect.bottom - moverRect.top) + Math.round(fs * 0.04);
     const topPx = Math.max(0, bottomPx - cursorH);
 
@@ -1460,7 +1953,33 @@
     return Math.round(base);
   }
 
+  function igniteNeonChar(item) {
+    revealLinesUpTo(typer.lineEls.length - 1);
+    item.el.textContent = item.char;
+
+    if (item.char.trim() === '') {
+      item.el.classList.add('visible');
+      typer.index++;
+      positionCursor();
+      scheduleNextChar(false);
+      return;
+    }
+
+    typer.igniting = true;
+    item.el.classList.remove('neon-igniting', 'neon-flicker-0', 'neon-flicker-1', 'neon-flicker-2');
+    void item.el.offsetWidth;
+    item.el.classList.add('visible', 'neon-igniting');
+    typer.index++;
+    positionCursor();
+    scheduleNextChar(false);
+  }
+
   function scrambleAndCommit(item) {
+    if (state.neonMode) {
+      igniteNeonChar(item);
+      return;
+    }
+
     revealLinesUpTo(item.lineIdx);
 
     if (item.char.trim() === '') {
@@ -1478,7 +1997,7 @@
     item.el.classList.add('converting');
 
     function tickScramble() {
-      if (!state.isPlaying) {
+      if (!state.isPlaying || state.neonMode) {
         typer.scrambling = false;
         item.el.classList.remove('converting');
         item.el.textContent = item.char;
@@ -1511,15 +2030,11 @@
     typer.holding = false;
     typer.feeding = false;
     typer.scrambling = false;
+    typer.igniting = false;
     typer.index = 0;
     setTitlePushOffset(0, true);
     for (const item of typer.spans) {
-      item.el.classList.remove('visible', 'converting', 'falling');
-      item.el.style.transform = '';
-      item.el.style.opacity = '';
-      item.el.style.removeProperty('--drop-delay');
-      item.el.style.removeProperty('--drop-dur');
-      item.el.textContent = item.char;
+      clearCharAnimState(item.el, item.char);
     }
     revealLinesUpTo(0);
     positionCursor();
@@ -1530,8 +2045,30 @@
     if (!state.isPlaying) return;
     clearTypeTimer();
     typer.holding = false;
+    typer.igniting = false;
     typer.dropping = true;
     els.cursor.classList.remove('active', 'blinking');
+
+    if (state.neonMode) {
+      // Neon mode: random tube flicker-out, then sequential re-ignition
+      let maxTotalMs = 680;
+      for (const item of typer.spans) {
+        const delay = Math.round(Math.random() * 420);
+        const dur = Math.round(460 + Math.random() * 220);
+        if (delay + dur > maxTotalMs) maxTotalMs = delay + dur;
+        item.el.classList.remove('neon-igniting');
+        item.el.style.setProperty('--flicker-delay', delay + 'ms');
+        item.el.style.setProperty('--flicker-dur', dur + 'ms');
+        const patIdx = Math.floor(Math.random() * 3);
+        item.el.classList.add('neon-flicker-' + patIdx);
+      }
+
+      typer.timerId = setTimeout(() => {
+        if (!state.isPlaying) return;
+        resetTitleForRetype();
+      }, maxTotalMs + 140);
+      return;
+    }
 
     const stageH = els.titleStage.getBoundingClientRect().height || 300;
     const dropDist = Math.round(stageH + typer.fontSize * 1.8);
@@ -1565,6 +2102,7 @@
 
   function enterHoldState() {
     typer.feeding = false;
+    typer.igniting = false;
     typer.holding = true;
     positionCursor();
     typer.timerId = setTimeout(() => {
@@ -1599,6 +2137,7 @@
     typer.holding = false;
     typer.feeding = false;
     typer.scrambling = false;
+    typer.igniting = false;
     typer.dropping = true;
     typer.idleSleeping = true;
     els.root.classList.add('idle-sleep');
@@ -1615,6 +2154,32 @@
     if (visibleItems.length === 0) {
       typer.dropping = false;
       if (els.idleSleep) els.idleSleep.classList.add('visible');
+      return;
+    }
+
+    if (state.neonMode) {
+      // Neon Pattern B: random tube flicker-out to full black, then night-light message fades in
+      let maxTotalMs = 660;
+      for (const item of visibleItems) {
+        item.el.classList.remove('converting', 'neon-igniting');
+        item.el.textContent = item.char;
+        const delay = Math.round(Math.random() * 420);
+        const dur = Math.round(460 + Math.random() * 220);
+        if (delay + dur > maxTotalMs) maxTotalMs = delay + dur;
+        item.el.style.setProperty('--flicker-delay', delay + 'ms');
+        item.el.style.setProperty('--flicker-dur', dur + 'ms');
+        const patIdx = Math.floor(Math.random() * 3);
+        item.el.classList.add('neon-flicker-' + patIdx);
+      }
+
+      typer.timerId = setTimeout(() => {
+        if (!typer.idleSleeping) return;
+        typer.dropping = false;
+        for (const item of typer.spans) {
+          clearCharAnimState(item.el, item.char);
+        }
+        if (els.idleSleep) els.idleSleep.classList.add('visible');
+      }, Math.min(maxTotalMs + 60, 960));
       return;
     }
 
@@ -1648,11 +2213,7 @@
       if (!typer.idleSleeping) return;
       typer.dropping = false;
       for (const item of typer.spans) {
-        item.el.classList.remove('visible', 'converting', 'falling');
-        item.el.style.transform = '';
-        item.el.style.opacity = '';
-        item.el.style.removeProperty('--drop-delay');
-        item.el.style.removeProperty('--drop-dur');
+        clearCharAnimState(item.el, item.char);
       }
       if (els.idleSleep) els.idleSleep.classList.add('visible');
     }, Math.min(maxTotalMs, 780));
@@ -1671,14 +2232,10 @@
       typer.holding = false;
       typer.feeding = false;
       typer.scrambling = false;
+      typer.igniting = false;
       setTitlePushOffset(0, true);
       for (const item of typer.spans) {
-        item.el.classList.remove('visible', 'converting', 'falling');
-        item.el.style.transform = '';
-        item.el.style.opacity = '';
-        item.el.style.removeProperty('--drop-delay');
-        item.el.style.removeProperty('--drop-dur');
-        item.el.textContent = item.char;
+        clearCharAnimState(item.el, item.char);
       }
       if (startTypingNow) {
         revealLinesUpTo(0);
@@ -1689,6 +2246,7 @@
         typer.index = typer.spans.length;
         for (const item of typer.spans) {
           item.el.classList.add('visible');
+          if (state.neonMode) item.el.classList.add('neon-igniting');
         }
         revealLinesUpTo(Math.max(0, typer.lineEls.length - 1));
         positionCursor();
@@ -1701,6 +2259,12 @@
 
   function startLineFeedToTop() {
     if (!state.isPlaying) return;
+    if (state.neonMode) {
+      setTitlePushOffset(0, true);
+      enterHoldState();
+      return;
+    }
+
     const stageH = els.titleStage.getBoundingClientRect().height;
     const blockH = els.titleBlock.getBoundingClientRect().height;
     const targetOffset = Math.max(0, stageH - blockH);
@@ -1731,12 +2295,29 @@
   function scheduleNextChar(immediate) {
     clearTypeTimer();
     if (!state.isPlaying || typer.spans.length === 0) {
+      typer.igniting = false;
       positionCursor();
       return;
     }
 
     if (typer.index >= typer.spans.length) {
-      typer.timerId = setTimeout(startLineFeedToTop, 420);
+      typer.igniting = false;
+      if (state.neonMode) {
+        typer.timerId = setTimeout(enterHoldState, 260);
+      } else {
+        typer.timerId = setTimeout(startLineFeedToTop, 420);
+      }
+      return;
+    }
+
+    if (state.neonMode) {
+      const delay = immediate ? 180 : 145;
+      typer.timerId = setTimeout(() => {
+        if (!state.isPlaying) return;
+        if (typer.index < typer.spans.length) {
+          igniteNeonChar(typer.spans[typer.index]);
+        }
+      }, delay);
       return;
     }
 
@@ -1822,10 +2403,17 @@
     els.pillHead.style.left = pct;
     els.timeReadout.textContent = `${formatTime(posMs)} / ${formatTime(durMs)}`;
 
-    const leftR  = (38 - clamped * 15).toFixed(1);
-    const rightR = (23 + clamped * 15).toFixed(1);
-    els.leftTape.setAttribute('r', leftR);
-    els.rightTape.setAttribute('r', rightR);
+    const leftVal  = 38 - clamped * 15;
+    const rightVal = 23 + clamped * 15;
+    if (state.neonMode) {
+      els.leftTape.setAttribute('r', (leftVal + 1.8).toFixed(1));
+      els.rightTape.setAttribute('r', (rightVal + 1.8).toFixed(1));
+      if (els.leftTapeInner) els.leftTapeInner.setAttribute('r', Math.max(19.2, leftVal - 1.8).toFixed(1));
+      if (els.rightTapeInner) els.rightTapeInner.setAttribute('r', Math.max(19.2, rightVal - 1.8).toFixed(1));
+    } else {
+      els.leftTape.setAttribute('r', leftVal.toFixed(1));
+      els.rightTape.setAttribute('r', rightVal.toFixed(1));
+    }
   }
 
   function syncDeckUI() {
@@ -1909,7 +2497,17 @@
     const satQ = Math.round(state.currentSaturation * 100) / 100;
     if (satQ !== state.lastRenderedSat) {
       state.lastRenderedSat = satQ;
-      els.root.style.filter = satQ >= 0.995 ? '' : `saturate(${satQ.toFixed(2)})`;
+      if (state.neonMode) {
+        els.root.style.filter = '';
+        const powerNorm = Math.max(0, Math.min(1, (satQ - 0.06) / 0.94));
+        const brightVal = (0.38 + powerNorm * 0.62).toFixed(2);
+        els.root.style.setProperty('--neon-sat', satQ >= 0.995 ? '1' : satQ.toFixed(2));
+        els.root.style.setProperty('--neon-bright', satQ >= 0.995 ? '1' : brightVal);
+      } else {
+        els.root.style.removeProperty('--neon-sat');
+        els.root.style.removeProperty('--neon-bright');
+        els.root.style.filter = satQ >= 0.995 ? '' : `saturate(${satQ.toFixed(2)})`;
+      }
     }
 
     if (state.isPlaying) {
@@ -1940,7 +2538,7 @@
       }
 
       if (els.cursor.classList.contains('active')) {
-        if (typer.scrambling) {
+        if (typer.scrambling || typer.igniting) {
           els.cursor.style.opacity = '1';
         } else if (state.cursorMode === 'BPM') {
           const offsetBeats = useRealNow ? (BPM_LATENCY_LEAD_MS / beatMs) : 0;
@@ -1960,7 +2558,18 @@
     const barCount = cfg.bars;
     const gap = state.isLandscape ? 4 : 5;
     const barW = Math.max(2, (w - gap * (barCount - 1)) / barCount);
-    specCtx.fillStyle = state.palette ? state.palette.graphColor : '#2B4549';
+    const isNeonSpec = state.neonMode && state.palette;
+    if (isNeonSpec) {
+      const { r: pr, g: pg, b: pb } = hexToRgb(state.palette.primary);
+      specCtx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.50)`;
+      specCtx.lineWidth = state.isLandscape ? 1.25 : 1.5;
+      specCtx.shadowColor = `rgba(${pr}, ${pg}, ${pb}, 0.52)`;
+      specCtx.shadowBlur = 5;
+    } else {
+      specCtx.shadowColor = 'transparent';
+      specCtx.shadowBlur = 0;
+      specCtx.fillStyle = state.palette ? state.palette.graphColor : '#2B4549';
+    }
 
     const useReal = state.hasRealSpectrum && (now - state.lastRealSignalMs < 1100);
     const tSec = now * 0.001;
@@ -1992,8 +2601,16 @@
       const barH = Math.round(state.displayBands[i] * h * 0.94);
       if (barH > 0) {
         const x = Math.round(i * (barW + gap));
-        specCtx.fillRect(x, h - barH, Math.floor(barW), barH);
+        if (isNeonSpec) {
+          const bw = Math.max(2, Math.floor(barW) - 1);
+          specCtx.strokeRect(x + 0.5, h - barH + 0.5, bw, barH + 4);
+        } else {
+          specCtx.fillRect(x, h - barH, Math.floor(barW), barH);
+        }
       }
+    }
+    if (isNeonSpec) {
+      specCtx.shadowBlur = 0;
     }
 
     requestAnimationFrame(renderFrame);
@@ -2402,6 +3019,7 @@
     els.tagDemo.textContent = state.forceDemo ? 'ON' : 'AUTO';
     syncCursorModeUI();
     syncDoubleTapAppUI();
+    syncVisualModesUI();
     els.ovSettings.classList.add('open');
   }
 
@@ -2752,6 +3370,8 @@
     if (els.ovAppPicker) els.ovAppPicker.classList.remove('open');
   });
   document.getElementById('set-cursor-mode').addEventListener('click', cycleCursorMode);
+  document.getElementById('set-rounded').addEventListener('click', toggleRoundedFrame);
+  document.getElementById('set-neon').addEventListener('click', toggleNeonMode);
   document.getElementById('set-home').addEventListener('click', () => {
     if (state.isNative) window.MikuNative.openHomeSettings();
   });
@@ -2794,6 +3414,7 @@
 
   syncCursorModeUI();
   syncDoubleTapAppUI();
+  syncVisualModesUI();
   applyPalette(state.bgHex);
   updateOrientation();
   loadDemoTrack(0);
