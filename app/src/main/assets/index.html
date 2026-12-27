@@ -416,7 +416,7 @@
   }
 
   #btn-play:active { transform: scale(0.92); }
-  #btn-play svg { width: 100%; height: 100%; display: block; }
+  #btn-play svg { width: 100%; height: 100%; display: block; overflow: visible; }
 
   #artist-row {
     width: 100%;
@@ -627,35 +627,29 @@
   }
 
   /* ==========================================
-     Wireframe Neon Mode (pure #000000 + hollow line-art + uniform neon glow)
+     Wireframe Neon Mode (pure #000000 + hollow line-art + full-UI neon bloom)
      ========================================== */
   html.neon-mode,
   body.neon-mode {
     background: #000000;
     --neon-char-glow:
-      drop-shadow(0 0 6px rgba(var(--primary-rgb), 0.82))
-      drop-shadow(0 0 16px rgba(var(--primary-rgb), 0.40));
+      drop-shadow(0 0 3px rgba(var(--primary-rgb), 0.96))
+      drop-shadow(0 0 10px rgba(var(--primary-rgb), 0.74))
+      drop-shadow(0 0 22px rgba(var(--primary-rgb), 0.42));
   }
 
   /* Pattern B dimming targets active UI layers while keeping #idle-sleep night-light vibrant */
   body.neon-mode #topbar,
   body.neon-mode #gesture-hint,
+  body.neon-mode #spectrum-canvas,
   body.neon-mode #title-mover,
   body.neon-mode #deck {
     filter: saturate(var(--neon-sat, 1)) brightness(var(--neon-bright, 1));
   }
 
-  /* Spectrum canvas gets GPU neon glow BEFORE Pattern B dimming so glow dims naturally on pause */
+  /* Give spectrum canvas extra top headroom so multi-pass Canvas neon bloom never clips */
   body.neon-mode #spectrum-canvas {
-    filter:
-      drop-shadow(0 0 6px rgba(var(--primary-rgb), 0.65))
-      drop-shadow(0 0 16px rgba(var(--primary-rgb), 0.34))
-      saturate(var(--neon-sat, 1))
-      brightness(var(--neon-bright, 1));
-  }
-
-  body.neon-mode #dap-root.idle-sleep #spectrum-canvas {
-    filter: none;
+    height: calc(var(--graph-h) + 28px);
   }
 
   /* Allow title glow halo to breathe past stage edges without hard clipping */
@@ -692,7 +686,7 @@
     -webkit-text-stroke: 0.025em rgba(78, 86, 96, 0.32);
   }
 
-  /* Lit neon tube character: drop-shadow glows the hollow stroke outline itself */
+  /* Lit neon tube character */
   body.neon-mode .t-char.visible,
   body.neon-mode .t-char.t-kanji.visible {
     -webkit-text-stroke-color: var(--title-color);
@@ -766,20 +760,18 @@
 
   /* Extra vertical breathing room so artist neon blur never clips inside marquee row */
   body.neon-mode #artist-row {
-    padding: 12px 6px 10px;
-    margin: -8px 0;
+    padding: 14px 6px 12px;
+    margin: -10px 0;
   }
 
-  /* Hollow wireframe neon artist name with true stroke drop-shadow glow */
+  /* Hollow wireframe neon artist name with matching 3-layer neon bloom */
   body.neon-mode #artist-name,
   body.neon-mode #artist-name-clone {
     color: transparent;
     paint-order: stroke fill;
     -webkit-text-stroke: 2.1px var(--title-color);
     text-shadow: none;
-    filter:
-      drop-shadow(0 0 6px rgba(var(--primary-rgb), 0.80))
-      drop-shadow(0 0 15px rgba(var(--primary-rgb), 0.38));
+    filter: var(--neon-char-glow);
   }
 
   body.neon-mode #dap-root.landscape #artist-name,
@@ -787,24 +779,34 @@
     -webkit-text-stroke: 1.7px var(--title-color);
   }
 
-  /* Topbar & gesture hint: uniform soft glow across all status text */
+  /* Top status bar & gesture hint: rich multi-layer neon bloom on every readout */
   body.neon-mode #topbar {
+    color: #FFFFFF;
     text-shadow:
-      0 0 6px rgba(244, 247, 250, 0.50),
-      0 0 14px rgba(var(--primary-rgb), 0.30);
+      0 0 3px rgba(255, 255, 255, 0.85),
+      0 0 9px rgba(var(--primary-rgb), 0.92),
+      0 0 18px rgba(var(--primary-rgb), 0.64),
+      0 0 30px rgba(var(--primary-rgb), 0.36);
   }
 
   body.neon-mode #topbar .top-pill,
   body.neon-mode #topbar .top-quality {
+    color: var(--title-color);
     text-shadow:
-      0 0 6px rgba(var(--primary-rgb), 0.88),
-      0 0 16px rgba(var(--primary-rgb), 0.44);
+      0 0 4px rgba(var(--primary-rgb), 1.0),
+      0 0 11px rgba(var(--primary-rgb), 0.95),
+      0 0 22px rgba(var(--primary-rgb), 0.68),
+      0 0 34px rgba(var(--primary-rgb), 0.38);
   }
 
   body.neon-mode #gesture-hint {
+    opacity: 0.72;
+    overflow: visible;
+    color: #F4F7FA;
     text-shadow:
-      0 0 6px rgba(244, 247, 250, 0.36),
-      0 0 12px rgba(var(--primary-rgb), 0.24);
+      0 0 3px rgba(255, 255, 255, 0.68),
+      0 0 9px rgba(var(--primary-rgb), 0.80),
+      0 0 18px rgba(var(--primary-rgb), 0.46);
   }
 
   /* Hollow wireframe neon cursor */
@@ -812,43 +814,50 @@
     background: transparent;
     border: 2px solid var(--accent);
     box-shadow:
-      0 0 8px rgba(var(--accent-rgb), 0.90),
-      inset 0 0 5px rgba(var(--accent-rgb), 0.45),
-      0 0 20px rgba(var(--accent-rgb), 0.48);
+      0 0 5px rgba(var(--accent-rgb), 0.98),
+      0 0 14px rgba(var(--accent-rgb), 0.78),
+      0 0 28px rgba(var(--accent-rgb), 0.46),
+      inset 0 0 6px rgba(var(--accent-rgb), 0.55);
   }
 
-  /* Transparent pill + double-pass neon outline glow (keeps underlying title readable) */
+  /* Transparent pill controller + unmistakable inner & outer neon tube bloom */
   body.neon-mode #controls {
     background: rgba(0, 0, 0, 0.14);
+    border: 1.5px solid var(--title-color);
     box-shadow:
-      inset 0 0 0 1.5px rgba(var(--primary-rgb), 0.80),
-      inset 0 0 12px rgba(var(--primary-rgb), 0.26),
-      0 0 10px rgba(var(--primary-rgb), 0.46),
-      0 0 24px rgba(var(--primary-rgb), 0.22);
-    transition: box-shadow 520ms ease;
+      0 0 5px rgba(var(--primary-rgb), 0.95),
+      0 0 14px rgba(var(--primary-rgb), 0.74),
+      0 0 30px rgba(var(--primary-rgb), 0.42),
+      inset 0 0 7px rgba(var(--primary-rgb), 0.76),
+      inset 0 0 20px rgba(var(--primary-rgb), 0.36);
+    transition: box-shadow 520ms ease, border-color 520ms ease;
   }
 
   body.neon-mode #pill-progress {
-    background: rgba(var(--primary-rgb), 0.09);
+    background: rgba(var(--primary-rgb), 0.11);
     transition: opacity 520ms ease;
   }
 
   body.neon-mode #time-readout {
+    color: #FFFFFF;
     text-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.92),
-      0 0 8px rgba(244, 247, 250, 0.65),
-      0 0 18px rgba(var(--primary-rgb), 0.42);
+      0 0 4px rgba(255, 255, 255, 0.90),
+      0 0 10px rgba(var(--primary-rgb), 0.94),
+      0 0 22px rgba(var(--primary-rgb), 0.64),
+      0 0 32px rgba(var(--primary-rgb), 0.34);
   }
 
   body.neon-mode #pill-head {
     width: 2.5px;
     box-shadow:
-      0 0 8px rgba(var(--accent-rgb), 0.95),
-      0 0 18px rgba(var(--accent-rgb), 0.58);
+      0 0 4px rgba(255, 255, 255, 0.72),
+      0 0 11px rgba(var(--accent-rgb), 1.0),
+      0 0 22px rgba(var(--accent-rgb), 0.76),
+      0 0 34px rgba(var(--accent-rgb), 0.44);
     transition: box-shadow 520ms ease, opacity 520ms ease;
   }
 
-  /* Hollow wireframe Play / Pause icon */
+  /* Hollow wireframe Play / Pause icon with 3-layer neon bloom */
   body.neon-mode #icon-play,
   body.neon-mode #icon-pause rect {
     fill: none;
@@ -857,14 +866,20 @@
     stroke-linejoin: round;
   }
 
+  body.neon-mode .reel-btn,
+  body.neon-mode #btn-play {
+    overflow: visible;
+  }
+
   body.neon-mode #btn-play svg {
     filter:
-      drop-shadow(0 0 7px rgba(var(--accent-rgb), 0.88))
-      drop-shadow(0 0 18px rgba(var(--accent-rgb), 0.45));
+      drop-shadow(0 0 4px rgba(var(--accent-rgb), 0.98))
+      drop-shadow(0 0 11px rgba(var(--accent-rgb), 0.78))
+      drop-shadow(0 0 24px rgba(var(--accent-rgb), 0.46));
     transition: filter 520ms ease;
   }
 
-  /* Double-ring wireframe neon cassette reels */
+  /* Double-ring wireframe neon cassette reels with 3-layer neon bloom */
   .neon-tape-inner { display: none; }
   body.neon-mode .neon-tape-inner { display: block; }
   body.neon-mode #left-tape-ring,
@@ -873,15 +888,17 @@
   }
   body.neon-mode .reel-svg {
     filter:
-      drop-shadow(0 0 6px rgba(var(--primary-rgb), 0.72))
-      drop-shadow(0 0 15px rgba(var(--primary-rgb), 0.34));
+      drop-shadow(0 0 3px rgba(var(--primary-rgb), 0.95))
+      drop-shadow(0 0 10px rgba(var(--primary-rgb), 0.76))
+      drop-shadow(0 0 22px rgba(var(--primary-rgb), 0.44));
     transition: filter 520ms ease;
   }
 
   body.neon-mode #longpress-bar.charging {
     box-shadow:
-      0 0 8px rgba(var(--accent-rgb), 0.90),
-      0 0 18px rgba(var(--accent-rgb), 0.48);
+      0 0 6px rgba(var(--accent-rgb), 0.96),
+      0 0 16px rgba(var(--accent-rgb), 0.72),
+      0 0 28px rgba(var(--accent-rgb), 0.42);
   }
 
   /* Pattern B: Idle-sleep flicker-out for time & artist + unlit glass tubes + night-light message */
@@ -903,7 +920,8 @@
   }
 
   body.neon-mode #dap-root.idle-sleep #controls {
-    box-shadow: inset 0 0 0 1.2px rgba(96, 106, 116, 0.42);
+    border-color: rgba(96, 106, 116, 0.45);
+    box-shadow: none;
   }
 
   body.neon-mode #dap-root.idle-sleep #pill-progress {
@@ -912,7 +930,7 @@
 
   body.neon-mode #dap-root.idle-sleep #pill-head {
     box-shadow: none;
-    opacity: 0.45;
+    opacity: 0.42;
   }
 
   body.neon-mode #dap-root.idle-sleep #btn-play svg,
@@ -923,19 +941,20 @@
   /* Night-light standby message (glows softly in the dark while tubes are unlit) */
   body.neon-mode #idle-sleep-main {
     color: var(--title-color);
-    opacity: 0.78;
+    opacity: 0.80;
     text-shadow:
-      0 0 10px rgba(var(--primary-rgb), 0.68),
-      0 0 24px rgba(var(--primary-rgb), 0.34);
+      0 0 5px rgba(var(--primary-rgb), 0.85),
+      0 0 14px rgba(var(--primary-rgb), 0.65),
+      0 0 28px rgba(var(--primary-rgb), 0.36);
     animation: mikuNightLightBreath 3.6s ease-in-out infinite;
   }
 
   body.neon-mode #idle-sleep-sub {
     color: var(--ink);
-    opacity: 0.42;
+    opacity: 0.46;
     text-shadow:
-      0 0 6px rgba(244, 247, 250, 0.40),
-      0 0 14px rgba(var(--primary-rgb), 0.24);
+      0 0 5px rgba(244, 247, 250, 0.50),
+      0 0 14px rgba(var(--primary-rgb), 0.34);
   }
 
   @keyframes mikuNightLightBreath {
@@ -943,65 +962,68 @@
     50%      { opacity: 0.88; }
   }
 
-  /* Overlays (SETTINGS / APPS / NOTIFICATIONS / APP PICKER): uniform neon glow */
+  /* Overlays (SETTINGS / APPS / NOTIFICATIONS / APP PICKER): matching neon bloom */
   body.neon-mode .ov-head {
     border-bottom-color: var(--primary);
-    box-shadow: 0 2px 14px -3px rgba(var(--primary-rgb), 0.62);
+    box-shadow: 0 2px 16px -2px rgba(var(--primary-rgb), 0.72);
     text-shadow:
-      0 0 6px rgba(244, 247, 250, 0.45),
-      0 0 14px rgba(var(--primary-rgb), 0.32);
+      0 0 4px rgba(255, 255, 255, 0.60),
+      0 0 12px rgba(var(--primary-rgb), 0.58),
+      0 0 22px rgba(var(--primary-rgb), 0.30);
   }
 
   body.neon-mode .ov-close {
     text-shadow:
-      0 0 6px rgba(var(--accent-rgb), 0.85),
-      0 0 16px rgba(var(--accent-rgb), 0.42);
+      0 0 5px rgba(var(--accent-rgb), 0.95),
+      0 0 14px rgba(var(--accent-rgb), 0.68),
+      0 0 24px rgba(var(--accent-rgb), 0.38);
   }
 
   body.neon-mode .app-item,
   body.neon-mode .set-item {
-    border-bottom-color: rgba(var(--primary-rgb), 0.22);
+    border-bottom-color: rgba(var(--primary-rgb), 0.28);
     text-shadow:
-      0 0 5px rgba(244, 247, 250, 0.28),
-      0 0 12px rgba(var(--primary-rgb), 0.16);
+      0 0 4px rgba(244, 247, 250, 0.42),
+      0 0 12px rgba(var(--primary-rgb), 0.30);
   }
 
   body.neon-mode .item-tag {
     text-shadow:
-      0 0 6px rgba(var(--primary-rgb), 0.82),
-      0 0 14px rgba(var(--primary-rgb), 0.38);
+      0 0 5px rgba(var(--primary-rgb), 0.92),
+      0 0 14px rgba(var(--primary-rgb), 0.62);
   }
 
   body.neon-mode .item-tag.warn {
     text-shadow:
-      0 0 6px rgba(var(--accent-rgb), 0.85),
-      0 0 14px rgba(var(--accent-rgb), 0.42);
+      0 0 5px rgba(var(--accent-rgb), 0.95),
+      0 0 14px rgba(var(--accent-rgb), 0.65);
   }
 
   body.neon-mode .gesture-cheat {
-    border-top-color: rgba(var(--primary-rgb), 0.32);
+    border-top-color: rgba(var(--primary-rgb), 0.36);
     text-shadow:
-      0 0 6px rgba(var(--primary-rgb), 0.55),
-      0 0 14px rgba(var(--primary-rgb), 0.25);
+      0 0 5px rgba(var(--primary-rgb), 0.75),
+      0 0 14px rgba(var(--primary-rgb), 0.42);
   }
 
   body.neon-mode .notif-card {
-    background: rgba(var(--primary-rgb), 0.06);
+    background: rgba(var(--primary-rgb), 0.07);
     box-shadow:
-      inset 0 0 0 1px rgba(var(--primary-rgb), 0.28),
-      -3px 0 14px -2px rgba(var(--accent-rgb), 0.52);
+      inset 0 0 0 1px rgba(var(--primary-rgb), 0.42),
+      0 0 14px rgba(var(--primary-rgb), 0.22),
+      -3px 0 16px -1px rgba(var(--accent-rgb), 0.68);
   }
 
   body.neon-mode .notif-app {
     text-shadow:
-      0 0 6px rgba(var(--primary-rgb), 0.78),
-      0 0 14px rgba(var(--primary-rgb), 0.36);
+      0 0 5px rgba(var(--primary-rgb), 0.88),
+      0 0 14px rgba(var(--primary-rgb), 0.52);
   }
 
   body.neon-mode .notif-title {
     text-shadow:
-      0 0 6px rgba(244, 247, 250, 0.42),
-      0 0 14px rgba(var(--primary-rgb), 0.24);
+      0 0 5px rgba(244, 247, 250, 0.55),
+      0 0 14px rgba(var(--primary-rgb), 0.38);
   }
 </style>
 </head>
@@ -1650,6 +1672,7 @@
     } catch (_) {}
     syncVisualModesUI();
     applyPalette(state.bgHex);
+    resizeCanvas();
     state.lastRenderedSat = -1;
     syncDeckUI();
     if (!typer.idleSleeping) {
@@ -2618,21 +2641,22 @@
     const gap = state.isLandscape ? 4 : 5;
     const barW = Math.max(2, (w - gap * (barCount - 1)) / barCount);
     const isNeonSpec = state.neonMode && state.palette;
-    if (isNeonSpec) {
-      const { r: pr, g: pg, b: pb } = hexToRgb(state.palette.primary);
-      specCtx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.58)`;
-      specCtx.lineWidth = state.isLandscape ? 1.35 : 1.6;
-      specCtx.shadowColor = `rgba(${pr}, ${pg}, ${pb}, 0.48)`;
-      specCtx.shadowBlur = 4;
-    } else {
+    const drawMaxH = isNeonSpec ? Math.max(20, h - 28) : h;
+
+    const useReal = state.hasRealSpectrum && (now - state.lastRealSignalMs < 1100);
+    const tSec = now * 0.001;
+    const beatHz = (state.bpm || 128) / 60;
+
+    if (!isNeonSpec) {
       specCtx.shadowColor = 'transparent';
       specCtx.shadowBlur = 0;
       specCtx.fillStyle = state.palette ? state.palette.graphColor : '#2B4549';
     }
 
-    const useReal = state.hasRealSpectrum && (now - state.lastRealSignalMs < 1100);
-    const tSec = now * 0.001;
-    const beatHz = (state.bpm || 128) / 60;
+    let hasVisibleBars = false;
+    if (isNeonSpec) {
+      specCtx.beginPath();
+    }
 
     for (let i = 0; i < barCount; i++) {
       let target = 0;
@@ -2657,19 +2681,45 @@
         ? prev * 0.35 + target * 0.65
         : prev * 0.78 + target * 0.22;
 
-      const barH = Math.round(state.displayBands[i] * h * 0.94);
+      const barH = Math.round(state.displayBands[i] * drawMaxH * 0.94);
       if (barH > 0) {
         const x = Math.round(i * (barW + gap));
         if (isNeonSpec) {
           const bw = Math.max(2, Math.floor(barW) - 1);
-          specCtx.strokeRect(x + 0.5, h - barH + 0.5, bw, barH + 4);
+          specCtx.rect(x + 0.5, h - barH + 0.5, bw, barH + 6);
+          hasVisibleBars = true;
         } else {
           specCtx.fillRect(x, h - barH, Math.floor(barW), barH);
         }
       }
     }
-    if (isNeonSpec) {
+
+    if (isNeonSpec && hasVisibleBars) {
+      const { r: pr, g: pg, b: pb } = hexToRgb(state.palette.primary);
+      const cr = Math.round(pr + (255 - pr) * 0.24);
+      const cg = Math.round(pg + (255 - pg) * 0.24);
+      const cb = Math.round(pb + (255 - pb) * 0.24);
+      specCtx.save();
+      // Pass 1: wide soft neon bloom
+      specCtx.globalCompositeOperation = 'lighter';
+      specCtx.lineWidth = state.isLandscape ? 5.5 : 6.5;
+      specCtx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.22)`;
+      specCtx.shadowColor = `rgba(${pr}, ${pg}, ${pb}, 0.85)`;
+      specCtx.shadowBlur = 16;
+      specCtx.stroke();
+      // Pass 2: mid tight neon halo
+      specCtx.lineWidth = state.isLandscape ? 2.6 : 3.0;
+      specCtx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.48)`;
+      specCtx.shadowColor = `rgba(${pr}, ${pg}, ${pb}, 0.95)`;
+      specCtx.shadowBlur = 7;
+      specCtx.stroke();
+      // Pass 3: crisp luminous tube core
+      specCtx.globalCompositeOperation = 'source-over';
       specCtx.shadowBlur = 0;
+      specCtx.lineWidth = state.isLandscape ? 1.25 : 1.45;
+      specCtx.strokeStyle = `rgba(${cr}, ${cg}, ${cb}, 0.82)`;
+      specCtx.stroke();
+      specCtx.restore();
     }
 
     requestAnimationFrame(renderFrame);
