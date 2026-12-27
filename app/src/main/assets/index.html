@@ -1110,7 +1110,7 @@
 
     <div id="artist-row">
       <div id="artist-marquee">
-        <span id="artist-name">ryo (supercell)</span>
+        <span id="artist-name">DOUBLE-TAP FOR MUSIC</span>
         <span id="artist-name-clone" aria-hidden="true"></span>
       </div>
     </div>
@@ -1124,7 +1124,7 @@
   </div>
   <div class="notif-card">
     <span class="notif-app">NOW PLAYING</span>
-    <span class="notif-title" id="notif-track-title">READY</span>
+    <span class="notif-title" id="notif-track-title">NO MEDIA</span>
     <span class="notif-sub" id="notif-track-artist"></span>
   </div>
   <div class="swipe-handle">↑ SWIPE UP TO CLOSE</div>
@@ -1175,10 +1175,6 @@
     <button class="set-item" id="set-sys">
       <span>Android システム設定</span>
       <span class="item-tag">OPEN</span>
-    </button>
-    <button class="set-item" id="set-demo">
-      <span>デモ再生モード（再生アプリ未起動時）</span>
-      <span class="item-tag" id="tag-demo">AUTO</span>
     </button>
   </div>
   <div class="gesture-cheat">
@@ -1425,15 +1421,6 @@
     state.palette = p;
   }
 
-  const DEMO_TRACKS = [
-    { title: 'メルト (feat. 初音ミク)', artist: 'ryo (supercell)', output: '4.4 BAL', outputKind: 'wired', quality: 'WIRED 24/96k', durationMs: 258000, bgHex: '#23353A', bpm: 170 },
-    { title: 'WORLD IS MINE', artist: 'ryo (supercell)', output: 'BT', outputKind: 'bt', quality: 'LDAC 24/96k', durationMs: 254000, bgHex: '#3A2130', bpm: 165 },
-    { title: 'ゴーストルール', artist: 'DECO*27', output: 'USB DAC', outputKind: 'usb', quality: 'USB 32/192k', durationMs: 210000, bgHex: '#1F2429', bpm: 210 },
-    { title: '『千本桜』 (Original Mix)', artist: '黒うさP', output: '3.5 SE', outputKind: 'wired', quality: 'WIRED 16/44.1k', durationMs: 243000, bgHex: '#D8CFC2', bpm: 154 },
-    { title: 'Tell Your World', artist: 'livetune', output: 'BT', outputKind: 'bt', quality: 'aptX HD 24/48k', durationMs: 257000, bgHex: '#274644', bpm: 150 },
-    { title: '初音ミクの消失 (DEAD END)', artist: 'cosMo@暴走P', output: '4.4 LO', outputKind: 'lineout', quality: 'WIRED DSD', durationMs: 289000, bgHex: '#2C2636', bpm: 240 }
-  ];
-
   const CURSOR_MODES = ['BEAT', 'BPM'];
   const BPM_LATENCY_LEAD_MS = 100;
 
@@ -1466,23 +1453,21 @@
 
   const state = {
     isNative: typeof window.MikuNative !== 'undefined',
-    forceDemo: false,
     hasLiveSession: false,
-    demoIndex: 0,
-    title: DEMO_TRACKS[0].title,
-    artist: DEMO_TRACKS[0].artist,
-    quality: DEMO_TRACKS[0].quality,
+    title: 'NO MEDIA',
+    artist: '',
+    quality: '',
     nativeQuality: '',
-    outputDevice: DEMO_TRACKS[0].output,
-    outputKind: DEMO_TRACKS[0].outputKind,
-    outputExact: true,
+    outputDevice: 'SPK',
+    outputKind: 'speaker',
+    outputExact: false,
     activePackageName: '',
     doubleTapApp: loadDoubleTapAppPref(),
-    bgHex: DEMO_TRACKS[0].bgHex,
-    bpm: DEMO_TRACKS[0].bpm,
-    isPlaying: true,
-    positionMs: 42000,
-    durationMs: DEMO_TRACKS[0].durationMs,
+    bgHex: OFFICIAL.DARK,
+    bpm: 128,
+    isPlaying: false,
+    positionMs: 0,
+    durationMs: 0,
     lastTickMs: performance.now(),
     cursorMode: loadCursorModePref(),
     neonMode: loadBoolPref('miku_neon_mode', false),
@@ -1495,7 +1480,7 @@
     prevVocal: 0,
     vocalAvg: 0.10,
     cursorBeat: 0,
-    targetBpm: DEMO_TRACKS[0].bpm,
+    targetBpm: 128,
     bpmLocked: false,
     phaseLocked: false,
     onsetBuf: [],
@@ -1580,8 +1565,7 @@
     tagBt: document.getElementById('tag-bt'),
     tagMusicApp: document.getElementById('tag-music-app'),
     tagCursorMode: document.getElementById('tag-cursor-mode'),
-    tagNeon: document.getElementById('tag-neon'),
-    tagDemo: document.getElementById('tag-demo')
+    tagNeon: document.getElementById('tag-neon')
   };
 
   function getConfig() {
@@ -1596,10 +1580,7 @@
   }
 
   function resolveQualityLabel() {
-    if (state.isNative && !state.forceDemo) {
-      return state.nativeQuality || '';
-    }
-    return state.quality || '';
+    return state.nativeQuality || state.quality || '';
   }
 
   function updateQualityUI() {
@@ -1778,7 +1759,7 @@
     return { lines, maxW };
   }
 
-  const FULL_SCRAMBLE = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン電音初音未来響波';
+  const FULL_SCRAMBLE = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン電音共鳴旋律響波';
   const HALF_SCRAMBLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+';
 
   const typer = {
@@ -1851,8 +1832,8 @@
     }
   }
 
-  function layoutTitle(forceResetTyping) {
-    const titleText = state.title && state.title.trim() ? state.title.trim() : 'READY';
+  function layoutTitle(forceResetTyping, showStaticImmediate) {
+    const titleText = state.title && state.title.trim() ? state.title.trim() : 'NO MEDIA';
     const stageRect = els.titleStage.getBoundingClientRect();
     const stageW = stageRect.width;
     const stageH = stageRect.height;
@@ -1926,6 +1907,13 @@
       positionCursor();
       if (state.isPlaying) {
         scheduleNextChar(true);
+      } else if (showStaticImmediate) {
+        typer.index = typer.spans.length;
+        for (const item of typer.spans) {
+          item.el.classList.add('visible');
+        }
+        revealLinesUpTo(Math.max(0, typer.lineEls.length - 1));
+        positionCursor();
       } else {
         // Brief track-change buffering often reports isPlaying=false momentarily;
         // wait before lighting statically so sequential ignition still runs once playback resumes
@@ -2521,7 +2509,7 @@
     const outText = resolveOutputLabel();
     if (els.outLabel && els.outLabel.textContent !== outText) els.outLabel.textContent = outText;
     updateQualityUI();
-    const ntTitle = state.title || 'READY';
+    const ntTitle = state.title || 'NO MEDIA';
     if (els.notifTrackTitle.textContent !== ntTitle) els.notifTrackTitle.textContent = ntTitle;
     const ntArtist = state.artist || '';
     if (els.notifTrackArtist.textContent !== ntArtist) els.notifTrackArtist.textContent = ntArtist;
@@ -2541,46 +2529,44 @@
     }
   }
 
-  function loadDemoTrack(idx) {
+  function enterNoMediaState() {
+    clearTypeTimer();
     clearIdleTimer();
+    typer.idleSleeping = false;
+    typer.dropping = false;
     els.root.classList.remove('idle-sleep');
-    state.demoIndex = (idx + DEMO_TRACKS.length) % DEMO_TRACKS.length;
-    const t = DEMO_TRACKS[state.demoIndex];
-    state.title = t.title;
-    state.artist = t.artist;
-    if (!state.isNative) {
-      state.outputDevice = t.output || '4.4 BAL';
-      state.outputKind = t.outputKind || 'wired';
-    }
-    state.quality = t.quality || '';
-    state.durationMs = t.durationMs;
+    if (els.idleSleep) els.idleSleep.classList.remove('visible');
+
+    state.hasLiveSession = false;
+    state.activePackageName = '';
+    state.title = 'NO MEDIA';
+    state.artist = '';
+    state.quality = '';
+    state.nativeQuality = '';
+    state.isPlaying = false;
     state.positionMs = 0;
-    state.bgHex = t.bgHex;
-    state.bpm = t.bpm;
-    state.targetBpm = t.bpm;
-    state.bpmLocked = true;
-    state.phaseLocked = true;
+    state.durationMs = 0;
+    state.bgHex = OFFICIAL.DARK;
+    state.bpm = 128;
+    state.targetBpm = 128;
+    state.bpmLocked = false;
+    state.phaseLocked = false;
     state.cursorBeat = 0;
     state.onsetBuf.length = 0;
     state.simBeatPhase = 0;
-    state.cursorLitUntil = performance.now() + 120;
+    state.cursorLitUntil = 0;
     state.cursorNextAllowMs = 0;
-    applyPalette(t.bgHex);
+    state.prevRealBands.fill(0);
+
+    applyPalette(state.bgHex);
     syncDeckUI();
-    layoutTitle(true);
+    layoutTitle(true, true);
+    scheduleIdleSleep();
   }
 
   function renderFrame(now) {
     const dt = Math.min(0.05, (now - state.lastTickMs) / 1000);
     state.lastTickMs = now;
-
-    if ((!state.isNative || !state.hasLiveSession || state.forceDemo) && state.isPlaying) {
-      state.positionMs += dt * 1000;
-      if (state.durationMs > 0 && state.positionMs >= state.durationMs) {
-        loadDemoTrack(state.demoIndex + 1);
-      }
-      syncDeckUI();
-    }
 
     // Gradual 30s overall desaturation while paused, smoothly blooming back to full color on play/touch
     let targetSat = 1.0;
@@ -2756,11 +2742,15 @@
   }
 
   window.mikuOnMedia = function(data) {
-    if (!data || state.forceDemo) return;
+    if (!data) return;
     if (!data.hasSession) {
-      state.hasLiveSession = false;
-      state.activePackageName = '';
-      if (!state.isPlaying && !typer.idleSleeping && state.idleTimerId === null) {
+      const alreadyNoMedia = !state.hasLiveSession
+        && state.title === 'NO MEDIA'
+        && !state.isPlaying
+        && state.durationMs === 0;
+      if (!alreadyNoMedia) {
+        enterNoMediaState();
+      } else if (!typer.idleSleeping && state.idleTimerId === null) {
         scheduleIdleSleep();
       }
       return;
@@ -3156,7 +3146,6 @@
   }
 
   function openSettingsOverlay() {
-    els.tagDemo.textContent = state.forceDemo ? 'ON' : 'AUTO';
     syncCursorModeUI();
     syncDoubleTapAppUI();
     syncVisualModesUI();
@@ -3335,7 +3324,7 @@
         const targetMs = Math.round(ratio * state.durationMs);
         state.positionMs = targetMs;
         state.seekLockUntil = performance.now() + 900;
-        if (state.isNative && !state.forceDemo) {
+        if (state.isNative) {
           window.MikuNative.seekTo(targetMs);
         }
         syncDeckUI();
@@ -3457,37 +3446,21 @@
   els.btnPlay.addEventListener('click', (e) => {
     e.stopPropagation();
     if (performance.now() < state.suppressClickUntil) return;
-    if (state.isNative && !state.forceDemo) {
+    if (state.isNative) {
       window.MikuNative.playPause();
-    } else {
-      state.isPlaying = !state.isPlaying;
-      syncDeckUI();
-      if (state.isPlaying) {
-        clearIdleTimer();
-        if (typer.idleSleeping) wakeFromIdleSleep(true);
-        else if (typer.dropping) resetTitleForRetype();
-        else if (typer.holding) enterHoldState();
-        else scheduleNextChar(false);
-      } else {
-        clearTypeTimer();
-        positionCursor();
-        scheduleIdleSleep();
-      }
     }
   });
 
   els.btnPrev.addEventListener('click', (e) => {
     e.stopPropagation();
     if (performance.now() < state.suppressClickUntil) return;
-    if (state.isNative && !state.forceDemo) window.MikuNative.prevTrack();
-    else loadDemoTrack(state.demoIndex - 1);
+    if (state.isNative) window.MikuNative.prevTrack();
   });
 
   els.btnNext.addEventListener('click', (e) => {
     e.stopPropagation();
     if (performance.now() < state.suppressClickUntil) return;
-    if (state.isNative && !state.forceDemo) window.MikuNative.nextTrack();
-    else loadDemoTrack(state.demoIndex + 1);
+    if (state.isNative) window.MikuNative.nextTrack();
   });
 
   document.querySelectorAll('[data-close]').forEach((btn) => {
@@ -3516,14 +3489,6 @@
   });
   document.getElementById('set-sys').addEventListener('click', () => {
     if (state.isNative) window.MikuNative.openSystemSettings();
-  });
-  document.getElementById('set-demo').addEventListener('click', () => {
-    state.forceDemo = !state.forceDemo;
-    els.tagDemo.textContent = state.forceDemo ? 'ON' : 'AUTO';
-    if (state.forceDemo) {
-      state.isPlaying = true;
-      loadDemoTrack(state.demoIndex);
-    }
   });
 
   function escapeHtml(s) {
@@ -3556,7 +3521,7 @@
   syncVisualModesUI();
   applyPalette(state.bgHex);
   updateOrientation();
-  loadDemoTrack(0);
+  enterNoMediaState();
   requestAnimationFrame(renderFrame);
 })();
 </script>
