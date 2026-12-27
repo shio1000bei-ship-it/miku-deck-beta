@@ -846,9 +846,9 @@
   body.neon-mode .neon-svg-glow { display: block; }
   body.neon-mode #dap-root.idle-sleep .neon-svg-glow { display: none; }
 
-  /* Hollow wireframe Play / Pause icon (glow rendered by SVG faux-bloom layers) */
+  /* Hollow wireframe Play / Pause icon (exclude .neon-svg-glow so glow stroke-width is preserved) */
   body.neon-mode #icon-play,
-  body.neon-mode #icon-pause rect {
+  body.neon-mode #icon-pause rect:not(.neon-svg-glow) {
     fill: none;
     stroke: var(--accent);
     stroke-width: 2.6;
@@ -860,7 +860,16 @@
     overflow: visible;
   }
 
-  body.neon-mode #btn-play svg,
+  /* Play/Pause SVG is static (non-rotating), so a single soft drop-shadow blends smoothly at 60fps */
+  body.neon-mode #btn-play svg {
+    filter: drop-shadow(0 0 8px rgba(var(--accent-rgb), 0.85));
+    transition: filter 520ms ease;
+  }
+
+  body.neon-mode #dap-root.idle-sleep #btn-play svg {
+    filter: none;
+  }
+
   body.neon-mode .reel-svg {
     filter: none;
   }
