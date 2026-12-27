@@ -627,60 +627,40 @@
   }
 
   /* ==========================================
-     Rounded Frame Mode (modern curved screen + pure black outer bezel)
-     ========================================== */
-  html.rounded-frame,
-  body.rounded-frame {
-    background: #000000;
-  }
-
-  body.rounded-frame #dap-root,
-  body.rounded-frame .overlay {
-    inset: 3px;
-    width: auto;
-    height: auto;
-    border-radius: clamp(22px, 5vmin, 34px);
-    overflow: hidden;
-  }
-
-  body.rounded-frame #dap-root {
-    --deck-pad-x: 16px;
-    --deck-bottom: 14px;
-  }
-
-  body.rounded-frame #dap-root.landscape {
-    --deck-pad-x: 24px;
-    --deck-bottom: 12px;
-  }
-
-  body.rounded-frame #topbar {
-    padding: 2px 22px 0;
-  }
-
-  body.rounded-frame #gesture-hint {
-    left: 22px;
-    right: 22px;
-  }
-
-  body.rounded-frame .overlay {
-    padding: 22px 24px;
-  }
-
-  /* ==========================================
-     Wireframe Neon Mode (pure #000000 + hollow line-art + Pattern B dimming)
+     Wireframe Neon Mode (pure #000000 + hollow line-art + uniform neon glow)
      ========================================== */
   html.neon-mode,
   body.neon-mode {
     background: #000000;
+    --neon-char-glow:
+      drop-shadow(0 0 6px rgba(var(--primary-rgb), 0.82))
+      drop-shadow(0 0 16px rgba(var(--primary-rgb), 0.40));
   }
 
   /* Pattern B dimming targets active UI layers while keeping #idle-sleep night-light vibrant */
   body.neon-mode #topbar,
   body.neon-mode #gesture-hint,
-  body.neon-mode #spectrum-canvas,
   body.neon-mode #title-mover,
   body.neon-mode #deck {
     filter: saturate(var(--neon-sat, 1)) brightness(var(--neon-bright, 1));
+  }
+
+  /* Spectrum canvas gets GPU neon glow BEFORE Pattern B dimming so glow dims naturally on pause */
+  body.neon-mode #spectrum-canvas {
+    filter:
+      drop-shadow(0 0 6px rgba(var(--primary-rgb), 0.65))
+      drop-shadow(0 0 16px rgba(var(--primary-rgb), 0.34))
+      saturate(var(--neon-sat, 1))
+      brightness(var(--neon-bright, 1));
+  }
+
+  body.neon-mode #dap-root.idle-sleep #spectrum-canvas {
+    filter: none;
+  }
+
+  /* Allow title glow halo to breathe past stage edges without hard clipping */
+  body.neon-mode #title-stage {
+    overflow: visible;
   }
 
   /* Fixed top-aligned title stage (no rising/line-feed animation in neon mode) */
@@ -692,46 +672,46 @@
 
   body.neon-mode #title-block {
     filter: none;
-    color: #000000;
-    paint-order: stroke fill;
-    -webkit-text-stroke: 0.036em var(--title-color);
+    color: transparent;
+    -webkit-text-stroke: 0;
     text-shadow: none;
   }
 
   body.neon-mode .t-char {
     visibility: visible;
-    color: #000000;
+    color: transparent;
     paint-order: stroke fill;
-    -webkit-text-stroke: 0.036em rgba(78, 86, 96, 0.38);
+    -webkit-text-stroke: 0.036em rgba(78, 86, 96, 0.32);
     text-shadow: none;
-    transition: -webkit-text-stroke-color 140ms ease, text-shadow 140ms ease;
+    filter: none;
+    transition: -webkit-text-stroke-color 140ms ease, filter 140ms ease;
   }
 
   body.neon-mode .t-char.t-kanji {
     font-weight: 760;
-    -webkit-text-stroke: 0.025em rgba(78, 86, 96, 0.38);
+    -webkit-text-stroke: 0.025em rgba(78, 86, 96, 0.32);
   }
 
-  /* Lit neon tube character */
-  body.neon-mode .t-char.visible {
+  /* Lit neon tube character: drop-shadow glows the hollow stroke outline itself */
+  body.neon-mode .t-char.visible,
+  body.neon-mode .t-char.t-kanji.visible {
     -webkit-text-stroke-color: var(--title-color);
-    text-shadow:
-      0 0 8px rgba(var(--primary-rgb), 0.72),
-      0 0 22px rgba(var(--primary-rgb), 0.34);
+    text-shadow: none;
+    filter: var(--neon-char-glow);
   }
 
-  /* Sequential neon ignition buzz (no scramble, no rise) */
+  /* Sequential neon ignition buzz (keeps drop-shadow intact during voltage surge) */
   body.neon-mode .t-char.neon-igniting {
     animation: mikuNeonIgnite 240ms steps(1, end) forwards;
   }
 
   @keyframes mikuNeonIgnite {
-    0%   { opacity: 0.18; filter: brightness(0.70); }
-    18%  { opacity: 1.00; filter: brightness(1.12); }
-    34%  { opacity: 0.28; filter: brightness(0.75); }
-    56%  { opacity: 1.00; filter: brightness(1.30); }
-    82%  { opacity: 0.94; filter: brightness(1.04); }
-    100% { opacity: 1.00; filter: brightness(1.00); }
+    0%   { opacity: 0.18; filter: var(--neon-char-glow) brightness(0.70); }
+    18%  { opacity: 1.00; filter: var(--neon-char-glow) brightness(1.14); }
+    34%  { opacity: 0.28; filter: var(--neon-char-glow) brightness(0.75); }
+    56%  { opacity: 1.00; filter: var(--neon-char-glow) brightness(1.32); }
+    82%  { opacity: 0.94; filter: var(--neon-char-glow) brightness(1.05); }
+    100% { opacity: 1.00; filter: var(--neon-char-glow) brightness(1.00); }
   }
 
   /* Random neon tube flicker-out (replaces scatter drop on periodic reset & sleep) */
@@ -784,15 +764,22 @@
     visibility: hidden;
   }
 
-  /* Hollow wireframe neon artist name (black interior masks spectrum bars behind it) */
+  /* Extra vertical breathing room so artist neon blur never clips inside marquee row */
+  body.neon-mode #artist-row {
+    padding: 12px 6px 10px;
+    margin: -8px 0;
+  }
+
+  /* Hollow wireframe neon artist name with true stroke drop-shadow glow */
   body.neon-mode #artist-name,
   body.neon-mode #artist-name-clone {
-    color: #000000;
+    color: transparent;
     paint-order: stroke fill;
     -webkit-text-stroke: 2.1px var(--title-color);
-    text-shadow:
-      0 0 8px rgba(var(--primary-rgb), 0.65),
-      0 0 18px rgba(var(--primary-rgb), 0.28);
+    text-shadow: none;
+    filter:
+      drop-shadow(0 0 6px rgba(var(--primary-rgb), 0.80))
+      drop-shadow(0 0 15px rgba(var(--primary-rgb), 0.38));
   }
 
   body.neon-mode #dap-root.landscape #artist-name,
@@ -800,9 +787,24 @@
     -webkit-text-stroke: 1.7px var(--title-color);
   }
 
+  /* Topbar & gesture hint: uniform soft glow across all status text */
+  body.neon-mode #topbar {
+    text-shadow:
+      0 0 6px rgba(244, 247, 250, 0.50),
+      0 0 14px rgba(var(--primary-rgb), 0.30);
+  }
+
   body.neon-mode #topbar .top-pill,
   body.neon-mode #topbar .top-quality {
-    text-shadow: 0 0 8px rgba(var(--primary-rgb), 0.68);
+    text-shadow:
+      0 0 6px rgba(var(--primary-rgb), 0.88),
+      0 0 16px rgba(var(--primary-rgb), 0.44);
+  }
+
+  body.neon-mode #gesture-hint {
+    text-shadow:
+      0 0 6px rgba(244, 247, 250, 0.36),
+      0 0 12px rgba(var(--primary-rgb), 0.24);
   }
 
   /* Hollow wireframe neon cursor */
@@ -810,30 +812,39 @@
     background: transparent;
     border: 2px solid var(--accent);
     box-shadow:
-      0 0 8px rgba(var(--accent-rgb), 0.88),
-      inset 0 0 4px rgba(var(--accent-rgb), 0.42),
-      0 0 20px rgba(var(--accent-rgb), 0.44);
+      0 0 8px rgba(var(--accent-rgb), 0.90),
+      inset 0 0 5px rgba(var(--accent-rgb), 0.45),
+      0 0 20px rgba(var(--accent-rgb), 0.48);
   }
 
-  /* Translucent dark glass pill + wireframe neon outline */
+  /* Transparent pill + double-pass neon outline glow (keeps underlying title readable) */
   body.neon-mode #controls {
-    background: rgba(0, 0, 0, 0.86);
+    background: rgba(0, 0, 0, 0.14);
     box-shadow:
-      inset 0 0 0 1.5px rgba(var(--primary-rgb), 0.70),
-      0 0 16px rgba(var(--primary-rgb), 0.16);
+      inset 0 0 0 1.5px rgba(var(--primary-rgb), 0.80),
+      inset 0 0 12px rgba(var(--primary-rgb), 0.26),
+      0 0 10px rgba(var(--primary-rgb), 0.46),
+      0 0 24px rgba(var(--primary-rgb), 0.22);
     transition: box-shadow 520ms ease;
   }
 
   body.neon-mode #pill-progress {
-    background: rgba(var(--primary-rgb), 0.11);
+    background: rgba(var(--primary-rgb), 0.09);
     transition: opacity 520ms ease;
+  }
+
+  body.neon-mode #time-readout {
+    text-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.92),
+      0 0 8px rgba(244, 247, 250, 0.65),
+      0 0 18px rgba(var(--primary-rgb), 0.42);
   }
 
   body.neon-mode #pill-head {
     width: 2.5px;
     box-shadow:
       0 0 8px rgba(var(--accent-rgb), 0.95),
-      0 0 18px rgba(var(--accent-rgb), 0.55);
+      0 0 18px rgba(var(--accent-rgb), 0.58);
     transition: box-shadow 520ms ease, opacity 520ms ease;
   }
 
@@ -848,8 +859,8 @@
 
   body.neon-mode #btn-play svg {
     filter:
-      drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.82))
-      drop-shadow(0 0 14px rgba(var(--accent-rgb), 0.36));
+      drop-shadow(0 0 7px rgba(var(--accent-rgb), 0.88))
+      drop-shadow(0 0 18px rgba(var(--accent-rgb), 0.45));
     transition: filter 520ms ease;
   }
 
@@ -861,15 +872,26 @@
     stroke-width: 1.8;
   }
   body.neon-mode .reel-svg {
-    filter: drop-shadow(0 0 5px rgba(var(--primary-rgb), 0.48));
+    filter:
+      drop-shadow(0 0 6px rgba(var(--primary-rgb), 0.72))
+      drop-shadow(0 0 15px rgba(var(--primary-rgb), 0.34));
     transition: filter 520ms ease;
   }
 
   body.neon-mode #longpress-bar.charging {
-    box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.85);
+    box-shadow:
+      0 0 8px rgba(var(--accent-rgb), 0.90),
+      0 0 18px rgba(var(--accent-rgb), 0.48);
   }
 
   /* Pattern B: Idle-sleep flicker-out for time & artist + unlit glass tubes + night-light message */
+  body.neon-mode #dap-root.idle-sleep #topbar,
+  body.neon-mode #dap-root.idle-sleep #topbar .top-pill,
+  body.neon-mode #dap-root.idle-sleep #topbar .top-quality,
+  body.neon-mode #dap-root.idle-sleep #gesture-hint {
+    text-shadow: none;
+  }
+
   body.neon-mode #dap-root.idle-sleep #time-readout {
     transform: translate(-50%, 0px);
     animation: mikuNeonFlickerOff1 520ms linear 120ms forwards;
@@ -903,14 +925,17 @@
     color: var(--title-color);
     opacity: 0.78;
     text-shadow:
-      0 0 10px rgba(var(--primary-rgb), 0.58),
-      0 0 24px rgba(var(--primary-rgb), 0.26);
+      0 0 10px rgba(var(--primary-rgb), 0.68),
+      0 0 24px rgba(var(--primary-rgb), 0.34);
     animation: mikuNightLightBreath 3.6s ease-in-out infinite;
   }
 
   body.neon-mode #idle-sleep-sub {
     color: var(--ink);
-    opacity: 0.36;
+    opacity: 0.42;
+    text-shadow:
+      0 0 6px rgba(244, 247, 250, 0.40),
+      0 0 14px rgba(var(--primary-rgb), 0.24);
   }
 
   @keyframes mikuNightLightBreath {
@@ -918,30 +943,65 @@
     50%      { opacity: 0.88; }
   }
 
+  /* Overlays (SETTINGS / APPS / NOTIFICATIONS / APP PICKER): uniform neon glow */
   body.neon-mode .ov-head {
     border-bottom-color: var(--primary);
-    box-shadow: 0 2px 12px -4px rgba(var(--primary-rgb), 0.55);
+    box-shadow: 0 2px 14px -3px rgba(var(--primary-rgb), 0.62);
+    text-shadow:
+      0 0 6px rgba(244, 247, 250, 0.45),
+      0 0 14px rgba(var(--primary-rgb), 0.32);
+  }
+
+  body.neon-mode .ov-close {
+    text-shadow:
+      0 0 6px rgba(var(--accent-rgb), 0.85),
+      0 0 16px rgba(var(--accent-rgb), 0.42);
+  }
+
+  body.neon-mode .app-item,
+  body.neon-mode .set-item {
+    border-bottom-color: rgba(var(--primary-rgb), 0.22);
+    text-shadow:
+      0 0 5px rgba(244, 247, 250, 0.28),
+      0 0 12px rgba(var(--primary-rgb), 0.16);
   }
 
   body.neon-mode .item-tag {
-    text-shadow: 0 0 8px rgba(var(--primary-rgb), 0.55);
+    text-shadow:
+      0 0 6px rgba(var(--primary-rgb), 0.82),
+      0 0 14px rgba(var(--primary-rgb), 0.38);
   }
 
   body.neon-mode .item-tag.warn {
-    text-shadow: 0 0 8px rgba(var(--accent-rgb), 0.65);
+    text-shadow:
+      0 0 6px rgba(var(--accent-rgb), 0.85),
+      0 0 14px rgba(var(--accent-rgb), 0.42);
   }
 
-  /* Neon rim when both Rounded Frame & Wireframe Neon are active */
-  body.rounded-frame.neon-mode #dap-root,
-  body.rounded-frame.neon-mode .overlay {
+  body.neon-mode .gesture-cheat {
+    border-top-color: rgba(var(--primary-rgb), 0.32);
+    text-shadow:
+      0 0 6px rgba(var(--primary-rgb), 0.55),
+      0 0 14px rgba(var(--primary-rgb), 0.25);
+  }
+
+  body.neon-mode .notif-card {
+    background: rgba(var(--primary-rgb), 0.06);
     box-shadow:
-      inset 0 0 0 1.5px rgba(var(--primary-rgb), 0.62),
-      inset 0 0 14px rgba(var(--primary-rgb), 0.14);
-    transition: box-shadow 520ms ease;
+      inset 0 0 0 1px rgba(var(--primary-rgb), 0.28),
+      -3px 0 14px -2px rgba(var(--accent-rgb), 0.52);
   }
 
-  body.rounded-frame.neon-mode #dap-root.idle-sleep {
-    box-shadow: inset 0 0 0 1.2px rgba(96, 106, 116, 0.36);
+  body.neon-mode .notif-app {
+    text-shadow:
+      0 0 6px rgba(var(--primary-rgb), 0.78),
+      0 0 14px rgba(var(--primary-rgb), 0.36);
+  }
+
+  body.neon-mode .notif-title {
+    text-shadow:
+      0 0 6px rgba(244, 247, 250, 0.42),
+      0 0 14px rgba(var(--primary-rgb), 0.24);
   }
 </style>
 </head>
@@ -1103,10 +1163,6 @@
     <button class="set-item" id="set-cursor-mode">
       <span>カーソル連動モード（BEAT / BPM）</span>
       <span class="item-tag" id="tag-cursor-mode">BEAT</span>
-    </button>
-    <button class="set-item" id="set-rounded">
-      <span>角丸フレーム表示（外周ブラック）</span>
-      <span class="item-tag" id="tag-rounded">OFF</span>
     </button>
     <button class="set-item" id="set-neon">
       <span>線画ネオンモード（黒背景・点滅演出）</span>
@@ -1425,7 +1481,6 @@
     durationMs: DEMO_TRACKS[0].durationMs,
     lastTickMs: performance.now(),
     cursorMode: loadCursorModePref(),
-    roundedFrame: loadBoolPref('miku_rounded_frame', false),
     neonMode: loadBoolPref('miku_neon_mode', false),
     cursorLitUntil: 0,
     cursorNextAllowMs: 0,
@@ -1512,7 +1567,6 @@
     tagBt: document.getElementById('tag-bt'),
     tagMusicApp: document.getElementById('tag-music-app'),
     tagCursorMode: document.getElementById('tag-cursor-mode'),
-    tagRounded: document.getElementById('tag-rounded'),
     tagNeon: document.getElementById('tag-neon'),
     tagDemo: document.getElementById('tag-demo')
   };
@@ -1582,25 +1636,11 @@
   }
 
   function syncVisualModesUI() {
-    document.documentElement.classList.toggle('rounded-frame', state.roundedFrame);
-    document.body.classList.toggle('rounded-frame', state.roundedFrame);
     document.documentElement.classList.toggle('neon-mode', state.neonMode);
     document.body.classList.toggle('neon-mode', state.neonMode);
-    if (els.tagRounded) {
-      els.tagRounded.textContent = state.roundedFrame ? 'ON' : 'OFF';
-    }
     if (els.tagNeon) {
       els.tagNeon.textContent = state.neonMode ? 'ON' : 'OFF';
     }
-  }
-
-  function toggleRoundedFrame() {
-    state.roundedFrame = !state.roundedFrame;
-    try {
-      localStorage.setItem('miku_rounded_frame', state.roundedFrame ? '1' : '0');
-    } catch (_) {}
-    syncVisualModesUI();
-    updateOrientation();
   }
 
   function toggleNeonMode() {
@@ -1614,7 +1654,19 @@
     syncDeckUI();
     if (!typer.idleSleeping) {
       clearTypeTimer();
-      layoutTitle(true);
+      if (state.isPlaying) {
+        layoutTitle(true);
+      } else {
+        // When toggling while paused, keep current title statically lit without triggering sleep
+        layoutTitle(false);
+        typer.index = typer.spans.length;
+        for (const item of typer.spans) {
+          clearCharAnimState(item.el, item.char);
+          item.el.classList.add('visible');
+        }
+        revealLinesUpTo(Math.max(0, typer.lineEls.length - 1));
+        positionCursor();
+      }
     }
   }
 
@@ -1857,17 +1909,24 @@
         clearCharAnimState(item.el, item.char);
       }
       revealLinesUpTo(0);
-      if (!state.isPlaying) {
-        // When paused, display full title statically so switching modes or loading paused stays clean
-        typer.index = typer.spans.length;
-        for (const item of typer.spans) {
-          item.el.classList.add('visible');
-        }
-        revealLinesUpTo(Math.max(0, typer.lineEls.length - 1));
-        positionCursor();
-      } else {
-        positionCursor();
+      positionCursor();
+      if (state.isPlaying) {
         scheduleNextChar(true);
+      } else {
+        // Brief track-change buffering often reports isPlaying=false momentarily;
+        // wait before lighting statically so sequential ignition still runs once playback resumes
+        clearTypeTimer();
+        typer.timerId = setTimeout(() => {
+          typer.timerId = null;
+          if (!state.isPlaying && !typer.idleSleeping && typer.index === 0) {
+            typer.index = typer.spans.length;
+            for (const item of typer.spans) {
+              item.el.classList.add('visible');
+            }
+            revealLinesUpTo(Math.max(0, typer.lineEls.length - 1));
+            positionCursor();
+          }
+        }, 1200);
       }
     } else {
       if (typer.idleSleeping) {
@@ -2561,10 +2620,10 @@
     const isNeonSpec = state.neonMode && state.palette;
     if (isNeonSpec) {
       const { r: pr, g: pg, b: pb } = hexToRgb(state.palette.primary);
-      specCtx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.50)`;
-      specCtx.lineWidth = state.isLandscape ? 1.25 : 1.5;
-      specCtx.shadowColor = `rgba(${pr}, ${pg}, ${pb}, 0.52)`;
-      specCtx.shadowBlur = 5;
+      specCtx.strokeStyle = `rgba(${pr}, ${pg}, ${pb}, 0.58)`;
+      specCtx.lineWidth = state.isLandscape ? 1.35 : 1.6;
+      specCtx.shadowColor = `rgba(${pr}, ${pg}, ${pb}, 0.48)`;
+      specCtx.shadowBlur = 4;
     } else {
       specCtx.shadowColor = 'transparent';
       specCtx.shadowBlur = 0;
@@ -2677,6 +2736,7 @@
 
     syncDeckUI();
     if (titleChanged) {
+      clearTypeTimer();
       clearIdleTimer();
       typer.idleSleeping = false;
       els.root.classList.remove('idle-sleep');
@@ -3370,7 +3430,6 @@
     if (els.ovAppPicker) els.ovAppPicker.classList.remove('open');
   });
   document.getElementById('set-cursor-mode').addEventListener('click', cycleCursorMode);
-  document.getElementById('set-rounded').addEventListener('click', toggleRoundedFrame);
   document.getElementById('set-neon').addEventListener('click', toggleNeonMode);
   document.getElementById('set-home').addEventListener('click', () => {
     if (state.isNative) window.MikuNative.openHomeSettings();
