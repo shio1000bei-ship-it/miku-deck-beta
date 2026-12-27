@@ -1,0 +1,2804 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>MIKU Deck Beta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+1:wght@700..900&family=Roboto+Mono:wght@700&family=Shippori+Antique+B1&display=swap" rel="stylesheet">
+<style>
+  @font-face {
+    font-family: 'Comic Title Local';
+    src: url('./fonts/ShipporiAntiqueB1-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'M PLUS 1 Local';
+    src: url('./fonts/MPLUS1-ExtraBold.ttf') format('truetype');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Roboto Mono Local';
+    src: url('./fonts/RobotoMono-Bold.ttf') format('truetype');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+  }
+
+  :root {
+    --bg: #243438;
+    --ink: #F2EFE8;
+    --primary: #39C5BB;
+    --accent: #E12885;
+    --title-color: #365A5D;
+    --graph-color: #2B4549;
+    --controls-bg: rgba(0, 0, 0, 0.28);
+    --pill-fill: rgba(242, 239, 232, 0.14);
+
+    --topbar-h: 42px;
+    --hint-h: 14px;
+    --graph-h: 168px;
+    --title-gap: 10px;
+    --bleed-l: 7px;
+    --bleed-r: 7px;
+    --reel-size: 110px;
+    --play-size: 62px;
+    --deck-pad-x: 12px;
+    --deck-bottom: 10px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Roboto Mono Local', 'Roboto Mono', 'M PLUS 1 Local', 'M PLUS 1', sans-serif;
+  }
+
+  #dap-root {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background: var(--bg);
+    transition: background-color 220ms linear;
+    touch-action: none;
+  }
+
+  #longpress-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 3px;
+    width: 0%;
+    background: var(--accent);
+    z-index: 18;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  #longpress-bar.charging {
+    opacity: 1;
+    width: 100%;
+    transition: width 500ms linear;
+  }
+
+  #spectrum-canvas {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: var(--graph-h);
+    z-index: 1;
+    pointer-events: none;
+    display: block;
+  }
+
+  #gesture-hint {
+    position: absolute;
+    top: var(--topbar-h);
+    left: 10px;
+    right: 10px;
+    height: var(--hint-h);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 5;
+    font-family: 'Roboto Mono Local', 'Roboto Mono', monospace;
+    font-weight: 700;
+    font-size: 8.5px;
+    letter-spacing: 0.02em;
+    color: var(--ink);
+    opacity: 0.42;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+
+  #title-stage {
+    position: absolute;
+    top: calc(var(--topbar-h) + var(--hint-h) + 4px);
+    left: 0;
+    right: 0;
+    bottom: calc(var(--graph-h) + var(--title-gap));
+    z-index: 2;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  #title-mover {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    transform: translateY(0px);
+    transition: transform 110ms ease-out;
+    will-change: transform;
+  }
+
+  #title-block {
+    position: relative;
+    margin-left: calc(var(--bleed-l) * -1);
+    margin-right: calc(var(--bleed-r) * -1);
+    padding-bottom: 0.08em;
+    color: var(--title-color);
+    font-family: 'M PLUS 1 Local', 'M PLUS 1', 'Comic Title Local', 'Shippori Antique B1', 'Roboto Mono Local', 'Roboto Mono', sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    text-align: left;
+    line-height: 0.96;
+    white-space: pre;
+    -webkit-text-stroke: 0.025em var(--title-color);
+    paint-order: stroke fill;
+    filter: url(#comic-ink-bleed);
+  }
+
+  .t-line {
+    display: none;
+    white-space: pre;
+    letter-spacing: 0;
+  }
+
+  .t-line.revealed { display: block; }
+
+  .t-char {
+    display: inline-block;
+    white-space: pre;
+    visibility: hidden;
+    margin-right: -0.05em;
+    transform-origin: 50% 60%;
+    will-change: transform, opacity;
+  }
+
+  .t-char.t-kanji {
+    font-weight: 760;
+    -webkit-text-stroke: 0.008em var(--title-color);
+  }
+
+  .t-char:last-child { margin-right: 0; }
+  .t-char.visible { visibility: visible; }
+
+  .t-char.falling {
+    visibility: visible;
+    transition:
+      transform var(--drop-dur, 620ms) cubic-bezier(0.55, 0.05, 0.90, 0.25) var(--drop-delay, 0ms),
+      opacity var(--drop-dur, 620ms) ease-in var(--drop-delay, 0ms);
+  }
+
+  .t-char.converting {
+    visibility: visible;
+    text-decoration: underline;
+    text-decoration-color: var(--primary);
+    text-decoration-thickness: max(2px, 0.06em);
+    text-underline-offset: 0.06em;
+  }
+
+  #type-cursor {
+    position: absolute;
+    background: var(--accent);
+    pointer-events: none;
+    z-index: 3;
+    opacity: 0;
+    will-change: opacity;
+  }
+
+  #type-cursor.active { opacity: 1; }
+  #type-cursor.blinking { animation: mikuCursorBlink 1060ms steps(1, end) infinite; }
+
+  @keyframes mikuCursorBlink {
+    0%, 49.99% { opacity: 1; }
+    50%, 100%  { opacity: 0; }
+  }
+
+  #idle-sleep {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 24px;
+    text-align: center;
+    pointer-events: none;
+    z-index: 4;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 720ms ease-out, transform 720ms ease-out;
+  }
+
+  #idle-sleep.visible {
+    opacity: 1;
+    transform: translateY(0px);
+  }
+
+  #idle-sleep-main {
+    font-family: 'Roboto Mono Local', 'Roboto Mono', 'M PLUS 1 Local', 'M PLUS 1', monospace;
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: 0.08em;
+    color: var(--title-color);
+    opacity: 0.72;
+  }
+
+  #idle-sleep-sub {
+    font-family: 'Roboto Mono Local', 'Roboto Mono', monospace;
+    font-weight: 700;
+    font-size: 10px;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: var(--ink);
+    opacity: 0.34;
+  }
+
+  #dap-root.landscape #idle-sleep-main { font-size: 14px; }
+  #dap-root.landscape #idle-sleep-sub { font-size: 9px; }
+
+  #topbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--topbar-h);
+    padding: 0 12px;
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    gap: 6px;
+    z-index: 5;
+    font-family: 'Roboto Mono Local', 'Roboto Mono', monospace;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    color: var(--ink);
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .top-group { display: flex; align-items: center; gap: 5px; min-width: 0; }
+  .top-group.top-left { justify-self: start; }
+  .top-group.top-right { justify-self: end; }
+  .top-quality { justify-self: center; color: var(--primary); letter-spacing: 0.04em; }
+  .top-pill { color: var(--primary); }
+  .top-sep { opacity: 0.45; }
+
+  #deck {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: var(--deck-bottom);
+    padding: 0 var(--deck-pad-x);
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  #controls {
+    position: relative;
+    width: 100%;
+    border-radius: 999px;
+    overflow: hidden;
+    background: var(--controls-bg);
+    padding: 10px 12px 36px;
+    touch-action: none;
+    cursor: ew-resize;
+  }
+
+  #controls * {
+    touch-action: none;
+  }
+
+  #pill-progress {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: var(--pill-fill);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  #pill-head {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0%;
+    width: 3px;
+    background: var(--accent);
+    opacity: 0.9;
+    transform: translateX(-50%);
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  #controls.seeking #pill-head { width: 4px; opacity: 1; }
+
+  #time-readout {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translate(-50%, 0px);
+    z-index: 3;
+    font-family: 'Roboto Mono Local', 'Roboto Mono', monospace;
+    font-weight: 700;
+    font-size: 20px;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--ink);
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 1;
+    transition: opacity 520ms ease-out, transform 520ms ease-out;
+  }
+
+  #controls-inner {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .reel-btn {
+    width: var(--reel-size);
+    height: var(--reel-size);
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .reel-btn:active { transform: scale(0.94); }
+  .reel-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+
+  #btn-play {
+    width: var(--play-size);
+    height: var(--play-size);
+    margin-bottom: 18px;
+    background: transparent;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  #btn-play:active { transform: scale(0.92); }
+  #btn-play svg { width: 100%; height: 100%; display: block; }
+
+  #artist-row {
+    width: 100%;
+    padding: 4px 6px 2px;
+    overflow: hidden;
+    opacity: 1;
+    transform: translateY(0px);
+    transition: opacity 520ms ease-out, transform 520ms ease-out;
+  }
+
+  #dap-root.idle-sleep #time-readout {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+
+  #dap-root.idle-sleep #artist-row {
+    opacity: 0;
+    transform: translateY(14px);
+    pointer-events: none;
+  }
+
+  #dap-root.idle-sleep #artist-marquee.scrolling {
+    animation-play-state: paused;
+  }
+
+  #artist-marquee {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    will-change: transform;
+  }
+
+  #artist-name,
+  #artist-name-clone {
+    display: inline-block;
+    font-family: 'M PLUS 1 Local', 'M PLUS 1', 'Roboto Mono Local', 'Roboto Mono', sans-serif;
+    font-weight: 900;
+    font-size: 42px;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    color: var(--title-color);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  #artist-name-clone { display: none; padding-left: 48px; }
+  #artist-marquee.scrolling #artist-name-clone { display: inline-block; }
+  #artist-marquee.scrolling { animation: mikuArtistMarquee var(--marquee-dur, 10s) linear infinite; }
+
+  @keyframes mikuArtistMarquee {
+    0%, 16% { transform: translateX(0); }
+    100%    { transform: translateX(calc(var(--marquee-dist, 0px) * -1)); }
+  }
+
+  #dap-root.landscape {
+    --topbar-h: 32px;
+    --hint-h: 12px;
+    --graph-h: 92px;
+    --title-gap: 8px;
+    --bleed-l: 9px;
+    --bleed-r: 9px;
+    --deck-pad-x: 20px;
+    --deck-bottom: 8px;
+  }
+
+  #dap-root.landscape #deck { gap: 4px; }
+  #dap-root.landscape #controls { padding: 8px 24px 30px; }
+  #dap-root.landscape #time-readout { bottom: 6px; font-size: 16px; }
+  #dap-root.landscape #btn-play { margin-bottom: 14px; }
+  #dap-root.landscape #artist-row { padding: 2px 6px 0; }
+  #dap-root.landscape #gesture-hint { font-size: 8px; }
+  #dap-root.landscape #artist-name,
+  #dap-root.landscape #artist-name-clone { font-size: 30px; }
+
+  .overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: var(--bg);
+    color: var(--ink);
+    display: none;
+    flex-direction: column;
+    padding: 18px 20px;
+  }
+
+  .overlay.open { display: flex; }
+
+  #overlay-notif {
+    display: flex;
+    transform: translateY(-100%);
+    transition: transform 200ms ease-out;
+    z-index: 25;
+  }
+
+  #overlay-notif.open { transform: translateY(0); }
+
+  .ov-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 14px;
+    border-bottom: 2px solid var(--primary);
+    font-family: 'Roboto Mono Local', 'Roboto Mono', monospace;
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+  }
+
+  .ov-close {
+    background: transparent;
+    border: none;
+    color: var(--accent);
+    font: inherit;
+    padding: 4px 8px;
+    cursor: pointer;
+  }
+
+  .ov-list {
+    flex: 1;
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+    padding: 12px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .app-item, .set-item {
+    width: 100%;
+    text-align: left;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(128,128,128,0.25);
+    color: var(--ink);
+    padding: 13px 4px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: 'M PLUS 1 Local', 'M PLUS 1', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    cursor: pointer;
+  }
+
+  .app-item:active, .set-item:active { color: var(--accent); }
+
+  .item-tag {
+    font-family: 'Roboto Mono Local', 'Roboto Mono', monospace;
+    font-weight: 700;
+    font-size: 11px;
+    color: var(--primary);
+  }
+
+  .item-tag.warn { color: var(--accent); }
+
+  .gesture-cheat {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid rgba(128, 128, 128, 0.28);
+    font-family: 'M PLUS 1 Local', 'M PLUS 1', 'Roboto Mono Local', 'Roboto Mono', sans-serif;
+    font-weight: 800;
+    font-size: 11px;
+    line-height: 1.6;
+    color: var(--primary);
+  }
+
+  .notif-card {
+    margin-top: 14px;
+    border-left: 3px solid var(--accent);
+    padding: 10px 12px;
+    background: rgba(128,128,128,0.12);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .notif-app {
+    font-family: 'Roboto Mono Local', 'Roboto Mono', monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--primary);
+    letter-spacing: 0.06em;
+  }
+
+  .notif-title {
+    font-family: 'M PLUS 1 Local', 'M PLUS 1', sans-serif;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  .notif-sub {
+    font-family: 'M PLUS 1 Local', 'M PLUS 1', sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    opacity: 0.78;
+  }
+
+  .swipe-handle {
+    margin-top: auto;
+    padding-top: 12px;
+    text-align: center;
+    font-family: 'Roboto Mono Local', 'Roboto Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--primary);
+  }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+  <defs>
+    <filter id="comic-ink-bleed" x="-8%" y="-8%" width="116%" height="116%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="0.68" result="blur" />
+      <feColorMatrix in="blur" mode="matrix" values="
+        1 0 0 0 0
+        0 1 0 0 0
+        0 0 1 0 0
+        0 0 0 15 -5.2" result="ink" />
+    </filter>
+  </defs>
+</svg>
+
+<div id="dap-root">
+  <div id="longpress-bar"></div>
+  <canvas id="spectrum-canvas"></canvas>
+
+  <div id="title-stage">
+    <div id="title-mover">
+      <div id="title-block"></div>
+      <div id="type-cursor"></div>
+    </div>
+    <div id="idle-sleep" aria-hidden="true">
+      <span id="idle-sleep-main">taking a little nap...</span>
+      <span id="idle-sleep-sub">paused</span>
+    </div>
+  </div>
+
+  <header id="topbar">
+    <div class="top-group top-left">
+      <span id="out-label" class="top-pill">WIRED</span>
+      <span class="top-sep">·</span>
+      <span id="vol-label">VOL 24</span>
+    </div>
+    <span id="quality-label" class="top-quality"></span>
+    <div class="top-group top-right">
+      <span id="clock-label">17:15</span>
+      <span class="top-sep">·</span>
+      <span id="bat-label">BAT 84%</span>
+    </div>
+  </header>
+  <div id="gesture-hint" aria-hidden="true">2x Tap: Music / Hold: Settings / ↑ Apps / ↓ Notif</div>
+
+  <section id="deck">
+    <div id="controls" aria-label="Playback Controls and Seek Bar">
+      <div id="pill-progress"></div>
+      <div id="pill-head"></div>
+      <span id="time-readout">00:00 / 00:00</span>
+
+      <div id="controls-inner">
+        <button class="reel-btn" id="btn-prev" aria-label="Previous">
+          <svg class="reel-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="46" fill="none" stroke="var(--ink)" stroke-width="2.2" />
+            <circle id="left-tape-ring" cx="50" cy="50" r="35" fill="none" stroke="var(--primary)" stroke-width="4.5" />
+            <g id="left-rotor" transform="rotate(0 50 50)">
+              <circle cx="50" cy="50" r="17" fill="none" stroke="var(--ink)" stroke-width="2" />
+              <line x1="50" y1="33" x2="50" y2="38" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="64.7" y1="41.5" x2="60.4" y2="44" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="64.7" y1="58.5" x2="60.4" y2="56" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="50" y1="67" x2="50" y2="62" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="35.3" y1="58.5" x2="39.6" y2="56" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="35.3" y1="41.5" x2="39.6" y2="44" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="50" y1="8" x2="50" y2="26" stroke="var(--accent)" stroke-width="3" />
+            </g>
+          </svg>
+        </button>
+
+        <button id="btn-play" aria-label="Play / Pause">
+          <svg id="play-svg" viewBox="0 0 48 48">
+            <polygon id="icon-play" points="12,7 41,24 12,41" fill="var(--accent)" />
+            <g id="icon-pause" style="display:none;">
+              <rect x="10" y="8" width="10" height="32" fill="var(--accent)" />
+              <rect x="28" y="8" width="10" height="32" fill="var(--accent)" />
+            </g>
+          </svg>
+        </button>
+
+        <button class="reel-btn" id="btn-next" aria-label="Next">
+          <svg class="reel-svg" viewBox="0 0 100 100">
+            <circle cx="50" cy="50" r="46" fill="none" stroke="var(--ink)" stroke-width="2.2" />
+            <circle id="right-tape-ring" cx="50" cy="50" r="28" fill="none" stroke="var(--primary)" stroke-width="4.5" />
+            <g id="right-rotor" transform="rotate(0 50 50)">
+              <circle cx="50" cy="50" r="17" fill="none" stroke="var(--ink)" stroke-width="2" />
+              <line x1="50" y1="33" x2="50" y2="38" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="64.7" y1="41.5" x2="60.4" y2="44" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="64.7" y1="58.5" x2="60.4" y2="56" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="50" y1="67" x2="50" y2="62" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="35.3" y1="58.5" x2="39.6" y2="56" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="35.3" y1="41.5" x2="39.6" y2="44" stroke="var(--ink)" stroke-width="2.2" />
+              <line x1="50" y1="8" x2="50" y2="26" stroke="var(--accent)" stroke-width="3" />
+            </g>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div id="artist-row">
+      <div id="artist-marquee">
+        <span id="artist-name">ryo (supercell)</span>
+        <span id="artist-name-clone" aria-hidden="true"></span>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="overlay" id="overlay-notif">
+  <div class="ov-head">
+    <span id="notif-clock">NOTIFICATIONS</span>
+    <button class="ov-close" data-close>CLOSE</button>
+  </div>
+  <div class="notif-card">
+    <span class="notif-app">NOW PLAYING</span>
+    <span class="notif-title" id="notif-track-title">READY</span>
+    <span class="notif-sub" id="notif-track-artist"></span>
+  </div>
+  <div class="swipe-handle">↑ SWIPE UP TO CLOSE</div>
+</div>
+
+<div class="overlay" id="overlay-apps">
+  <div class="ov-head">
+    <span>APPS</span>
+    <button class="ov-close" data-close>CLOSE</button>
+  </div>
+  <div class="ov-list" id="apps-list"></div>
+</div>
+
+<div class="overlay" id="overlay-settings">
+  <div class="ov-head">
+    <span>SETTINGS</span>
+    <button class="ov-close" data-close>CLOSE</button>
+  </div>
+  <div class="ov-list">
+    <button class="set-item" id="set-notif">
+      <span>通知アクセス（再生中アプリの曲名・ジャケット連携）</span>
+      <span class="item-tag" id="tag-notif">--</span>
+    </button>
+    <button class="set-item" id="set-audio">
+      <span>マイク権限（実音声スペクトラム・カーソル連動）</span>
+      <span class="item-tag" id="tag-audio">--</span>
+    </button>
+    <button class="set-item" id="set-bt">
+      <span>Bluetooth権限（LDAC等のコーデック取得）</span>
+      <span class="item-tag" id="tag-bt">--</span>
+    </button>
+    <button class="set-item" id="set-home">
+      <span>ホームアプリに設定（デフォルトランチャー）</span>
+      <span class="item-tag" id="tag-home">--</span>
+    </button>
+    <button class="set-item" id="set-music-app">
+      <span>ダブルタップで開くアプリ</span>
+      <span class="item-tag" id="tag-music-app">AUTO</span>
+    </button>
+    <button class="set-item" id="set-cursor-mode">
+      <span>カーソル連動モード（BEAT / BPM）</span>
+      <span class="item-tag" id="tag-cursor-mode">BEAT</span>
+    </button>
+    <button class="set-item" id="set-sys">
+      <span>Android システム設定</span>
+      <span class="item-tag">OPEN</span>
+    </button>
+    <button class="set-item" id="set-demo">
+      <span>デモ再生モード（再生アプリ未起動時）</span>
+      <span class="item-tag" id="tag-demo">AUTO</span>
+    </button>
+  </div>
+  <div class="gesture-cheat">
+    背景ダブルタップ：設定した音楽アプリを起動<br>
+    背景長押し：SETTINGS 開く<br>
+    コントロール上で上スワイプ：APPS / 下スワイプ：通知パネル<br>
+    ピル横スライド：シーク操作
+  </div>
+</div>
+
+<div class="overlay" id="overlay-app-picker">
+  <div class="ov-head">
+    <span>SELECT MUSIC APP</span>
+    <button class="ov-close" id="btn-picker-back">BACK</button>
+  </div>
+  <div class="ov-list" id="app-picker-list"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const OFFICIAL = {
+    TEAL:  '#39C5BB',
+    PINK:  '#E12885',
+    DARK:  '#1C2023',
+    LIGHT: '#F2EFE8'
+  };
+
+  const TYPE_LOOP_INTERVAL_MS = 25000;
+  const IDLE_PAUSE_DROP_MS = 30000;
+  const IDLE_PAUSE_MESSAGES = [
+    'taking a little nap...',
+    'resting between beats...',
+    'shh... softly paused',
+    'tape on hold... zzz',
+    'quietly waiting for a beat...',
+    'curled up on pause...'
+  ];
+
+  function hexToRgb(hex) {
+    const clean = (hex || '#243438').replace('#', '');
+    const n = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean, 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+  }
+
+  function rgbToHex(r, g, b) {
+    const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+    return '#' + [clamp(r), clamp(g), clamp(b)]
+      .map((v) => v.toString(16).padStart(2, '0'))
+      .join('').toUpperCase();
+  }
+
+  function srgbToLinear(c) {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  }
+
+  function linearToSrgb(l) {
+    const c = Math.max(0, Math.min(1, l));
+    const v = c <= 0.0031308 ? 12.92 * c : 1.055 * Math.pow(c, 1 / 2.4) - 0.055;
+    return Math.round(v * 255);
+  }
+
+  function relLuminance(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    return 0.2126 * srgbToLinear(r) + 0.7152 * srgbToLinear(g) + 0.0722 * srgbToLinear(b);
+  }
+
+  function contrastRatio(hexA, hexB) {
+    const l1 = relLuminance(hexA);
+    const l2 = relLuminance(hexB);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  }
+
+  function mixLinearRgb(bgHex, targetHex, t) {
+    const a = hexToRgb(bgHex);
+    const b = hexToRgb(targetHex);
+    const lr = srgbToLinear(a.r) * (1 - t) + srgbToLinear(b.r) * t;
+    const lg = srgbToLinear(a.g) * (1 - t) + srgbToLinear(b.g) * t;
+    const lb = srgbToLinear(a.b) * (1 - t) + srgbToLinear(b.b) * t;
+    return rgbToHex(linearToSrgb(lr), linearToSrgb(lg), linearToSrgb(lb));
+  }
+
+  function blendToTargetContrast(bgHex, anchorHex, fallbackHex, targetCR) {
+    const useAnchor = contrastRatio(bgHex, anchorHex) >= targetCR ? anchorHex : fallbackHex;
+    if (contrastRatio(bgHex, useAnchor) <= targetCR) return useAnchor;
+    let lo = 0, hi = 1;
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) * 0.5;
+      const cand = mixLinearRgb(bgHex, useAnchor, mid);
+      if (contrastRatio(bgHex, cand) < targetCR) lo = mid;
+      else hi = mid;
+    }
+    return mixLinearRgb(bgHex, useAnchor, (lo + hi) * 0.5);
+  }
+
+  function resolvePalette(bgHex) {
+    const crDark  = contrastRatio(bgHex, OFFICIAL.DARK);
+    const crLight = contrastRatio(bgHex, OFFICIAL.LIGHT);
+    const ink = crLight >= crDark ? OFFICIAL.LIGHT : OFFICIAL.DARK;
+    const otherNeutral = ink === OFFICIAL.LIGHT ? OFFICIAL.DARK : OFFICIAL.LIGHT;
+
+    const crTeal = contrastRatio(bgHex, OFFICIAL.TEAL);
+    const crPink = contrastRatio(bgHex, OFFICIAL.PINK);
+    const crOther = contrastRatio(bgHex, otherNeutral);
+
+    let primary = OFFICIAL.TEAL;
+    let accent  = OFFICIAL.PINK;
+
+    if (crTeal < 2.2 && crOther > crTeal) primary = otherNeutral;
+    if (crPink < 2.2 && crOther > crPink) {
+      if (primary !== otherNeutral) accent = otherNeutral;
+      else if (crTeal > crPink) accent = OFFICIAL.TEAL;
+    }
+    if (primary === accent) {
+      accent = (primary === OFFICIAL.PINK) ? OFFICIAL.TEAL : OFFICIAL.PINK;
+    }
+
+    const bgLum = relLuminance(bgHex);
+    // Boost WCAG target contrast progressively on darker backgrounds so title & artist stay clearly legible
+    const darkFactor = Math.max(0, Math.min(1, (0.14 - bgLum) / 0.14));
+    const titleTargetCR = 2.80 + darkFactor * 2.15;
+    const graphTargetCR = 1.55 + darkFactor * 0.65;
+
+    let titleColor;
+    if (contrastRatio(bgHex, primary) >= titleTargetCR) {
+      titleColor = blendToTargetContrast(bgHex, primary, ink, titleTargetCR);
+    } else if (primary === OFFICIAL.TEAL && bgLum < 0.18) {
+      const tintedAnchor = mixLinearRgb(primary, ink, 0.38);
+      titleColor = blendToTargetContrast(bgHex, tintedAnchor, ink, titleTargetCR);
+    } else {
+      titleColor = blendToTargetContrast(bgHex, ink, ink, titleTargetCR);
+    }
+    const graphColor = blendToTargetContrast(bgHex, primary, ink, graphTargetCR);
+
+    const isLightBg = bgLum > 0.35;
+    const controlsBg = isLightBg ? 'rgba(0, 0, 0, 0.08)' : 'rgba(0, 0, 0, 0.28)';
+    const pillFill = isLightBg
+      ? 'rgba(28, 32, 35, 0.14)'
+      : 'rgba(242, 239, 232, 0.14)';
+
+    return { bg: bgHex, ink, primary, accent, titleColor, graphColor, controlsBg, pillFill };
+  }
+
+  function applyPalette(bgHex) {
+    const p = resolvePalette(bgHex);
+    const r = document.documentElement.style;
+    r.setProperty('--bg', p.bg);
+    r.setProperty('--ink', p.ink);
+    r.setProperty('--primary', p.primary);
+    r.setProperty('--accent', p.accent);
+    r.setProperty('--title-color', p.titleColor);
+    r.setProperty('--graph-color', p.graphColor);
+    r.setProperty('--controls-bg', p.controlsBg);
+    r.setProperty('--pill-fill', p.pillFill);
+    state.palette = p;
+  }
+
+  const DEMO_TRACKS = [
+    { title: 'メルト (feat. 初音ミク)', artist: 'ryo (supercell)', output: '4.4 BAL', outputKind: 'wired', quality: 'WIRED 24/96k', durationMs: 258000, bgHex: '#23353A', bpm: 170 },
+    { title: 'WORLD IS MINE', artist: 'ryo (supercell)', output: 'BT', outputKind: 'bt', quality: 'LDAC 24/96k', durationMs: 254000, bgHex: '#3A2130', bpm: 165 },
+    { title: 'ゴーストルール', artist: 'DECO*27', output: 'USB DAC', outputKind: 'usb', quality: 'USB 32/192k', durationMs: 210000, bgHex: '#1F2429', bpm: 210 },
+    { title: '『千本桜』 (Original Mix)', artist: '黒うさP', output: '3.5 SE', outputKind: 'wired', quality: 'WIRED 16/44.1k', durationMs: 243000, bgHex: '#D8CFC2', bpm: 154 },
+    { title: 'Tell Your World', artist: 'livetune', output: 'BT', outputKind: 'bt', quality: 'aptX HD 24/48k', durationMs: 257000, bgHex: '#274644', bpm: 150 },
+    { title: '初音ミクの消失 (DEAD END)', artist: 'cosMo@暴走P', output: '4.4 LO', outputKind: 'lineout', quality: 'WIRED DSD', durationMs: 289000, bgHex: '#2C2636', bpm: 240 }
+  ];
+
+  const CURSOR_MODES = ['BEAT', 'BPM'];
+  const BPM_LATENCY_LEAD_MS = 100;
+
+  function loadCursorModePref() {
+    try {
+      const saved = localStorage.getItem('miku_cursor_mode');
+      if (saved === 'KICK') return 'BEAT';
+      if (saved && CURSOR_MODES.includes(saved)) return saved;
+    } catch (_) {}
+    return 'BEAT';
+  }
+
+  function loadDoubleTapAppPref() {
+    try {
+      const pkg = localStorage.getItem('miku_double_tap_pkg') || '';
+      const label = localStorage.getItem('miku_double_tap_label') || '';
+      if (pkg) return { pkg, label: label || pkg };
+    } catch (_) {}
+    return { pkg: '', label: '' };
+  }
+
+  const state = {
+    isNative: typeof window.MikuNative !== 'undefined',
+    forceDemo: false,
+    hasLiveSession: false,
+    demoIndex: 0,
+    title: DEMO_TRACKS[0].title,
+    artist: DEMO_TRACKS[0].artist,
+    quality: DEMO_TRACKS[0].quality,
+    nativeQuality: '',
+    outputDevice: DEMO_TRACKS[0].output,
+    outputKind: DEMO_TRACKS[0].outputKind,
+    outputExact: true,
+    activePackageName: '',
+    doubleTapApp: loadDoubleTapAppPref(),
+    bgHex: DEMO_TRACKS[0].bgHex,
+    bpm: DEMO_TRACKS[0].bpm,
+    isPlaying: true,
+    positionMs: 42000,
+    durationMs: DEMO_TRACKS[0].durationMs,
+    lastTickMs: performance.now(),
+    cursorMode: loadCursorModePref(),
+    cursorLitUntil: 0,
+    cursorNextAllowMs: 0,
+    kickPeak: 0.12,
+    kickAvg: 0.10,
+    prevKick: 0,
+    kickFluxAvg: 0.02,
+    prevVocal: 0,
+    vocalAvg: 0.10,
+    cursorBeat: 0,
+    targetBpm: DEMO_TRACKS[0].bpm,
+    bpmLocked: false,
+    phaseLocked: false,
+    onsetBuf: [],
+    onsetMaxLen: 180,
+    lastBpmEvalMs: 0,
+    lastOnsetPullMs: 0,
+    simBeatPhase: 0,
+    idleTimerId: null,
+    idleStartMs: 0,
+    idleMsgIndex: 0,
+    currentSaturation: 1.0,
+    lastRenderedSat: -1,
+    lastArtistRendered: '',
+    isLandscape: false,
+    palette: null,
+    reelAngle: 0,
+    hasRealSpectrum: false,
+    realBands: new Float32Array(42),
+    prevRealBands: new Float32Array(42),
+    displayBands: new Float32Array(42),
+    lastRealSignalMs: 0,
+    seeking: false,
+    seekLockUntil: 0,
+    suppressClickUntil: 0
+  };
+
+  const els = {
+    root: document.getElementById('dap-root'),
+    longpressBar: document.getElementById('longpress-bar'),
+    canvas: document.getElementById('spectrum-canvas'),
+    titleStage: document.getElementById('title-stage'),
+    titleMover: document.getElementById('title-mover'),
+    titleBlock: document.getElementById('title-block'),
+    cursor: document.getElementById('type-cursor'),
+    idleSleep: document.getElementById('idle-sleep'),
+    idleSleepMain: document.getElementById('idle-sleep-main'),
+    outLabel: document.getElementById('out-label'),
+    volLabel: document.getElementById('vol-label'),
+    qualityLabel: document.getElementById('quality-label'),
+    clockLabel: document.getElementById('clock-label'),
+    batLabel: document.getElementById('bat-label'),
+    controls: document.getElementById('controls'),
+    pillProgress: document.getElementById('pill-progress'),
+    pillHead: document.getElementById('pill-head'),
+    artistRow: document.getElementById('artist-row'),
+    artistMarquee: document.getElementById('artist-marquee'),
+    artistName: document.getElementById('artist-name'),
+    artistNameClone: document.getElementById('artist-name-clone'),
+    timeReadout: document.getElementById('time-readout'),
+    leftRotor: document.getElementById('left-rotor'),
+    rightRotor: document.getElementById('right-rotor'),
+    leftTape: document.getElementById('left-tape-ring'),
+    rightTape: document.getElementById('right-tape-ring'),
+    iconPlay: document.getElementById('icon-play'),
+    iconPause: document.getElementById('icon-pause'),
+    btnPlay: document.getElementById('btn-play'),
+    btnPrev: document.getElementById('btn-prev'),
+    btnNext: document.getElementById('btn-next'),
+    ovApps: document.getElementById('overlay-apps'),
+    ovSettings: document.getElementById('overlay-settings'),
+    ovNotif: document.getElementById('overlay-notif'),
+    ovAppPicker: document.getElementById('overlay-app-picker'),
+    notifClock: document.getElementById('notif-clock'),
+    notifTrackTitle: document.getElementById('notif-track-title'),
+    notifTrackArtist: document.getElementById('notif-track-artist'),
+    appsList: document.getElementById('apps-list'),
+    appPickerList: document.getElementById('app-picker-list'),
+    tagHome: document.getElementById('tag-home'),
+    tagNotif: document.getElementById('tag-notif'),
+    tagAudio: document.getElementById('tag-audio'),
+    tagBt: document.getElementById('tag-bt'),
+    tagMusicApp: document.getElementById('tag-music-app'),
+    tagCursorMode: document.getElementById('tag-cursor-mode'),
+    tagDemo: document.getElementById('tag-demo')
+  };
+
+  function getConfig() {
+    if (state.isLandscape) {
+      return { bars: 42, bleedL: 9, bleedR: 9, graphH: 92, maxFont: 152, minFont: 20 };
+    }
+    return { bars: 20, bleedL: 7, bleedR: 7, graphH: 168, maxFont: 164, minFont: 20 };
+  }
+
+  function resolveOutputLabel() {
+    return state.outputDevice || 'SPK';
+  }
+
+  function resolveQualityLabel() {
+    if (state.isNative && !state.forceDemo) {
+      return state.nativeQuality || '';
+    }
+    return state.quality || '';
+  }
+
+  function updateQualityUI() {
+    if (!els.qualityLabel) return;
+    const q = resolveQualityLabel();
+    els.qualityLabel.textContent = q;
+    els.qualityLabel.style.display = q ? '' : 'none';
+  }
+
+  function syncDoubleTapAppUI() {
+    if (!els.tagMusicApp) return;
+    if (state.doubleTapApp && state.doubleTapApp.pkg) {
+      const lbl = state.doubleTapApp.label || state.doubleTapApp.pkg;
+      els.tagMusicApp.textContent = lbl.length > 16 ? (lbl.slice(0, 15) + '…') : lbl;
+    } else {
+      els.tagMusicApp.textContent = 'AUTO';
+    }
+  }
+
+  function saveDoubleTapApp(pkg, label) {
+    state.doubleTapApp = { pkg: pkg || '', label: label || '' };
+    try {
+      if (pkg) {
+        localStorage.setItem('miku_double_tap_pkg', pkg);
+        localStorage.setItem('miku_double_tap_label', label || pkg);
+      } else {
+        localStorage.removeItem('miku_double_tap_pkg');
+        localStorage.removeItem('miku_double_tap_label');
+      }
+    } catch (_) {}
+    syncDoubleTapAppUI();
+  }
+
+  function syncCursorModeUI() {
+    if (els.tagCursorMode) {
+      els.tagCursorMode.textContent = state.cursorMode === 'BPM' ? 'BPM' : 'BEAT';
+    }
+  }
+
+  function cycleCursorMode() {
+    const idx = CURSOR_MODES.indexOf(state.cursorMode);
+    state.cursorMode = CURSOR_MODES[(idx + 1) % CURSOR_MODES.length];
+    try {
+      localStorage.setItem('miku_cursor_mode', state.cursorMode);
+    } catch (_) {}
+    syncCursorModeUI();
+  }
+
+  const measureCanvas = document.createElement('canvas');
+  const measureCtx = measureCanvas.getContext('2d');
+
+  const OPEN_BRACKETS = /^[(\[「『【（〔〈《〝‘“]+$/;
+  const CLOSE_OR_PARTICLE = /^[)\]」』】）〕〉》〟’”.,!?！？、。・〜~のはがをにでへとやもからまでよりってねよさかな]+$/;
+
+  function tokenizeTitle(text) {
+    const raw = (text || 'NO MEDIA').trim();
+    if (!raw) return ['NO', 'MEDIA'];
+
+    let rawSegs = [];
+    if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+      const seg = new Intl.Segmenter('ja', { granularity: 'word' });
+      for (const s of seg.segment(raw)) {
+        if (s.segment.trim() === '') {
+          if (rawSegs.length) rawSegs[rawSegs.length - 1] += ' ';
+        } else {
+          rawSegs.push(s.segment);
+        }
+      }
+    } else {
+      rawSegs = raw.match(/[A-Za-z0-9'\-]+ ?|[\u3040-\u30FF\u4E00-\u9FFF]+ ?|./g) || [raw];
+    }
+
+    const pass1 = [];
+    let pendingOpen = '';
+    for (let i = 0; i < rawSegs.length; i++) {
+      const tok = rawSegs[i];
+      const trimmed = tok.trim();
+      if (OPEN_BRACKETS.test(trimmed)) {
+        pendingOpen += trimmed;
+      } else {
+        pass1.push(pendingOpen + tok);
+        pendingOpen = '';
+      }
+    }
+    if (pendingOpen) {
+      if (pass1.length) pass1[pass1.length - 1] += pendingOpen;
+      else pass1.push(pendingOpen);
+    }
+
+    const merged = [];
+    for (const tok of pass1) {
+      const trimmed = tok.trim();
+      if (merged.length > 0 && CLOSE_OR_PARTICLE.test(trimmed)) {
+        const prev = merged[merged.length - 1];
+        const isClosing = /^[)\]」』】）〕〉》〟’”.,!?！？、。・〜~]+$/.test(trimmed);
+        if (isClosing || !prev.endsWith(' ')) {
+          merged[merged.length - 1] = prev.trimEnd() + tok;
+          continue;
+        }
+      }
+      merged.push(tok);
+    }
+
+    return merged.length ? merged : [raw];
+  }
+
+  function setMeasureFont(px) {
+    measureCtx.font = `900 ${px}px "M PLUS 1 Local", "M PLUS 1", "Comic Title Local", "Shippori Antique B1", "Roboto Mono Local", "Roboto Mono", sans-serif`;
+  }
+
+  function measureTrackedWidth(text, fontSize) {
+    const rawW = measureCtx.measureText(text).width;
+    const len = Array.from(text).length;
+    return Math.max(0, rawW - Math.max(0, len - 1) * fontSize * 0.048 + fontSize * 0.06);
+  }
+
+  function wrapTokensAtSize(tokens, fontSize, maxLineW) {
+    setMeasureFont(fontSize);
+    const lines = [];
+    let current = '';
+
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      const test = current ? (current + tok) : tok;
+      const w = measureTrackedWidth(test.trimEnd(), fontSize);
+      if (w <= maxLineW || !current) {
+        current = test;
+      } else {
+        lines.push(current.trimEnd());
+        current = tok.trimStart();
+      }
+    }
+    if (current.trimEnd()) lines.push(current.trimEnd());
+
+    let maxW = 0;
+    for (const line of lines) {
+      const w = measureTrackedWidth(line, fontSize);
+      if (w > maxW) maxW = w;
+    }
+    return { lines, maxW };
+  }
+
+  const FULL_SCRAMBLE = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン電音初音未来響波';
+  const HALF_SCRAMBLE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#$%&*+';
+
+  const typer = {
+    lineEls: [],
+    spans: [],
+    fontSize: 48,
+    index: 0,
+    timerId: null,
+    holding: false,
+    feeding: false,
+    dropping: false,
+    idleSleeping: false,
+    scrambling: false,
+    pushOffsetY: 0,
+    currentTitle: ''
+  };
+
+  function setTitlePushOffset(px, instant) {
+    typer.pushOffsetY = Math.max(0, px);
+    if (instant) {
+      els.titleMover.style.transition = 'none';
+    }
+    els.titleMover.style.transform = `translateY(${-Math.round(typer.pushOffsetY)}px)`;
+    if (instant) {
+      void els.titleMover.offsetHeight;
+      els.titleMover.style.transition = '';
+    }
+  }
+
+  function clearTypeTimer() {
+    if (typer.timerId !== null) {
+      clearTimeout(typer.timerId);
+      typer.timerId = null;
+    }
+  }
+
+  function isFullWidthChar(ch) {
+    return /[^\x00-\x7F]/.test(ch);
+  }
+
+  function isKanjiChar(ch) {
+    return /[\u4E00-\u9FFF\u3400-\u4DBF\uF900-\uFAFF々〆〇]/.test(ch);
+  }
+
+  function randomScrambleFor(ch) {
+    const pool = isFullWidthChar(ch) ? FULL_SCRAMBLE : HALF_SCRAMBLE;
+    return pool.charAt(Math.floor(Math.random() * pool.length));
+  }
+
+  function revealLinesUpTo(lineIdx) {
+    for (let i = 0; i < typer.lineEls.length; i++) {
+      typer.lineEls[i].classList.toggle('revealed', i <= lineIdx);
+    }
+  }
+
+  function layoutTitle(forceResetTyping) {
+    const titleText = state.title && state.title.trim() ? state.title.trim() : 'READY';
+    const stageRect = els.titleStage.getBoundingClientRect();
+    const stageW = stageRect.width;
+    const stageH = stageRect.height;
+    if (stageW < 40 || stageH < 20) return;
+
+    const cfg = getConfig();
+    const fullW = stageW + cfg.bleedL + cfg.bleedR;
+    const tokens = tokenizeTitle(titleText);
+
+    let lo = cfg.minFont;
+    let hi = cfg.maxFont;
+    let bestSize = lo;
+    let bestLines = [titleText];
+
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const res = wrapTokensAtSize(tokens, mid, fullW);
+      const totalH = res.lines.length * mid * 0.96;
+      const fitsWidth = res.maxW <= fullW + 1;
+      const fitsHeight = totalH <= stageH;
+      if (fitsWidth && fitsHeight) {
+        bestSize = mid;
+        bestLines = res.lines;
+        lo = mid + 1;
+      } else {
+        hi = mid - 1;
+      }
+    }
+
+    typer.fontSize = bestSize;
+    els.titleBlock.style.fontSize = bestSize + 'px';
+    els.titleBlock.innerHTML = '';
+    typer.lineEls = [];
+    typer.spans = [];
+
+    const prevIndex = forceResetTyping ? 0 : typer.index;
+    let charCount = 0;
+
+    bestLines.forEach((line, lineIdx) => {
+      const lineEl = document.createElement('span');
+      lineEl.className = 't-line';
+      for (const ch of Array.from(line)) {
+        const sp = document.createElement('span');
+        sp.className = isKanjiChar(ch) ? 't-char t-kanji' : 't-char';
+        sp.textContent = ch;
+        if (charCount < prevIndex) sp.classList.add('visible');
+        lineEl.appendChild(sp);
+        typer.spans.push({ el: sp, char: ch, lineIdx });
+        charCount++;
+      }
+      typer.lineEls.push(lineEl);
+      els.titleBlock.appendChild(lineEl);
+    });
+
+    if (forceResetTyping || typer.currentTitle !== titleText) {
+      typer.currentTitle = titleText;
+      typer.index = 0;
+      typer.holding = false;
+      typer.feeding = false;
+      typer.dropping = false;
+      typer.idleSleeping = false;
+      typer.scrambling = false;
+      els.root.classList.remove('idle-sleep');
+      if (els.idleSleep) els.idleSleep.classList.remove('visible');
+      setTitlePushOffset(0, true);
+      for (const item of typer.spans) {
+        item.el.classList.remove('visible', 'converting', 'falling');
+        item.el.style.transform = '';
+        item.el.style.opacity = '';
+        item.el.textContent = item.char;
+      }
+      revealLinesUpTo(0);
+      positionCursor();
+      scheduleNextChar(true);
+    } else {
+      if (typer.idleSleeping) {
+        for (const item of typer.spans) {
+          item.el.classList.remove('visible', 'converting', 'falling');
+        }
+        els.cursor.classList.remove('active', 'blinking');
+        return;
+      }
+      typer.index = Math.min(prevIndex, typer.spans.length);
+      const activeLine = typer.index > 0
+        ? typer.spans[Math.min(typer.index - 1, typer.spans.length - 1)].lineIdx
+        : 0;
+      revealLinesUpTo(activeLine);
+      setTitlePushOffset(0, true);
+      positionCursor();
+      if (typer.holding) {
+        const blockH = els.titleBlock.getBoundingClientRect().height;
+        setTitlePushOffset(Math.max(0, stageH - blockH), true);
+      }
+    }
+  }
+
+  function positionCursor() {
+    if (typer.dropping || typer.idleSleeping || typer.spans.length === 0) {
+      els.cursor.classList.remove('active', 'blinking');
+      return;
+    }
+
+    const moverRect = els.titleMover.getBoundingClientRect();
+    if (moverRect.width < 10) return;
+
+    const fs = typer.fontSize;
+    const cursorH = Math.max(8, Math.round(fs * 0.56));
+    const cursorW = Math.max(4, Math.round(fs * 0.12));
+
+    let leftPx = 2;
+    let lineIdx = 0;
+
+    if (typer.index === 0) {
+      const firstItem = typer.spans[0];
+      lineIdx = firstItem.lineIdx;
+      const firstRect = firstItem.el.getBoundingClientRect();
+      leftPx = firstRect.left - moverRect.left;
+    } else {
+      const item = typer.spans[Math.min(typer.index - 1, typer.spans.length - 1)];
+      lineIdx = item.lineIdx;
+      const r = item.el.getBoundingClientRect();
+      leftPx = r.right - moverRect.left + Math.max(2, Math.round(fs * 0.03));
+    }
+
+    const lineEl = typer.lineEls[lineIdx] || typer.lineEls[0];
+    const lineRect = lineEl.getBoundingClientRect();
+    // Align cursor bottom flush with the visual bottom/baseline of the glyphs (lower side)
+    const bottomPx = (lineRect.bottom - moverRect.top) + Math.round(fs * 0.04);
+    const topPx = Math.max(0, bottomPx - cursorH);
+
+    const maxLeft = moverRect.width - cursorW - 2;
+    leftPx = Math.max(2, Math.min(maxLeft, leftPx));
+
+    els.cursor.style.width = cursorW + 'px';
+    els.cursor.style.height = cursorH + 'px';
+    els.cursor.style.left = Math.round(leftPx) + 'px';
+    els.cursor.style.top = Math.round(topPx) + 'px';
+    els.cursor.classList.add('active');
+
+    if (!state.isPlaying) {
+      els.cursor.style.opacity = '';
+      els.cursor.classList.add('blinking');
+    } else {
+      els.cursor.classList.remove('blinking');
+    }
+  }
+
+  function randomTypeDelay(prevChar) {
+    const r = Math.random();
+    let base;
+    if (r < 0.22) base = 55 + Math.random() * 25;
+    else if (r > 0.82) base = 180 + Math.random() * 70;
+    else base = 85 + Math.random() * 80;
+    if (prevChar === ' ' || prevChar === '-' || prevChar === 'の') {
+      base += 90 + Math.random() * 90;
+    }
+    return Math.round(base);
+  }
+
+  function scrambleAndCommit(item) {
+    revealLinesUpTo(item.lineIdx);
+
+    if (item.char.trim() === '') {
+      item.el.textContent = item.char;
+      item.el.classList.add('visible');
+      typer.index++;
+      positionCursor();
+      scheduleNextChar(false);
+      return;
+    }
+
+    const steps = 3 + Math.floor(Math.random() * 2);
+    let step = 0;
+    typer.scrambling = true;
+    item.el.classList.add('converting');
+
+    function tickScramble() {
+      if (!state.isPlaying) {
+        typer.scrambling = false;
+        item.el.classList.remove('converting');
+        item.el.textContent = item.char;
+        return;
+      }
+      if (step < steps) {
+        item.el.textContent = randomScrambleFor(item.char);
+        step++;
+        const prevIdx = typer.index;
+        typer.index = prevIdx + 1;
+        positionCursor();
+        typer.index = prevIdx;
+        typer.timerId = setTimeout(tickScramble, 38 + Math.floor(Math.random() * 24));
+      } else {
+        typer.scrambling = false;
+        item.el.classList.remove('converting');
+        item.el.textContent = item.char;
+        item.el.classList.add('visible');
+        typer.index++;
+        positionCursor();
+        scheduleNextChar(false);
+      }
+    }
+
+    tickScramble();
+  }
+
+  function resetTitleForRetype() {
+    typer.dropping = false;
+    typer.holding = false;
+    typer.feeding = false;
+    typer.scrambling = false;
+    typer.index = 0;
+    setTitlePushOffset(0, true);
+    for (const item of typer.spans) {
+      item.el.classList.remove('visible', 'converting', 'falling');
+      item.el.style.transform = '';
+      item.el.style.opacity = '';
+      item.el.style.removeProperty('--drop-delay');
+      item.el.style.removeProperty('--drop-dur');
+      item.el.textContent = item.char;
+    }
+    revealLinesUpTo(0);
+    positionCursor();
+    scheduleNextChar(false);
+  }
+
+  function startScatterDropAndRetype() {
+    if (!state.isPlaying) return;
+    clearTypeTimer();
+    typer.holding = false;
+    typer.dropping = true;
+    els.cursor.classList.remove('active', 'blinking');
+
+    const stageH = els.titleStage.getBoundingClientRect().height || 300;
+    const dropDist = Math.round(stageH + typer.fontSize * 1.8);
+    const maxLine = Math.max(0, typer.lineEls.length - 1);
+
+    let maxTotalMs = 700;
+    for (const item of typer.spans) {
+      const lineBias = (maxLine - item.lineIdx) * 75;
+      const delay = Math.round(lineBias + Math.random() * 320);
+      const dur = Math.round(520 + Math.random() * 220);
+      if (delay + dur > maxTotalMs) maxTotalMs = delay + dur;
+      item.el.style.setProperty('--drop-delay', delay + 'ms');
+      item.el.style.setProperty('--drop-dur', dur + 'ms');
+      item.el.classList.add('falling');
+    }
+
+    void els.titleBlock.offsetHeight;
+
+    for (const item of typer.spans) {
+      const dx = Math.round((Math.random() - 0.5) * 42);
+      const rot = Math.round((Math.random() - 0.5) * 72);
+      item.el.style.transform = `translate3d(${dx}px, ${dropDist}px, 0) rotate(${rot}deg)`;
+      item.el.style.opacity = '0';
+    }
+
+    typer.timerId = setTimeout(() => {
+      if (!state.isPlaying) return;
+      resetTitleForRetype();
+    }, maxTotalMs + 90);
+  }
+
+  function enterHoldState() {
+    typer.feeding = false;
+    typer.holding = true;
+    positionCursor();
+    typer.timerId = setTimeout(() => {
+      if (!state.isPlaying) return;
+      startScatterDropAndRetype();
+    }, TYPE_LOOP_INTERVAL_MS);
+  }
+
+  function clearIdleTimer() {
+    if (state.idleTimerId !== null) {
+      clearTimeout(state.idleTimerId);
+      state.idleTimerId = null;
+    }
+    state.idleStartMs = 0;
+  }
+
+  function scheduleIdleSleep() {
+    clearIdleTimer();
+    if (state.isPlaying || typer.idleSleeping) return;
+    state.idleStartMs = performance.now();
+    state.idleTimerId = setTimeout(() => {
+      state.idleTimerId = null;
+      if (!state.isPlaying && !typer.idleSleeping) {
+        enterIdleSleep();
+      }
+    }, IDLE_PAUSE_DROP_MS);
+  }
+
+  function enterIdleSleep() {
+    clearTypeTimer();
+    clearIdleTimer();
+    typer.holding = false;
+    typer.feeding = false;
+    typer.scrambling = false;
+    typer.dropping = true;
+    typer.idleSleeping = true;
+    els.root.classList.add('idle-sleep');
+    els.cursor.classList.remove('active', 'blinking');
+
+    const msg = IDLE_PAUSE_MESSAGES[state.idleMsgIndex % IDLE_PAUSE_MESSAGES.length];
+    state.idleMsgIndex++;
+    if (els.idleSleepMain) els.idleSleepMain.textContent = msg;
+
+    const visibleItems = typer.spans.filter((item) =>
+      item.el.classList.contains('visible') || item.el.classList.contains('converting')
+    );
+
+    if (visibleItems.length === 0) {
+      typer.dropping = false;
+      if (els.idleSleep) els.idleSleep.classList.add('visible');
+      return;
+    }
+
+    const stageH = els.titleStage.getBoundingClientRect().height || 300;
+    const dropDist = Math.round(stageH + typer.fontSize * 1.8);
+    const maxLine = Math.max(0, typer.lineEls.length - 1);
+
+    let maxTotalMs = 680;
+    for (const item of visibleItems) {
+      item.el.classList.remove('converting');
+      item.el.textContent = item.char;
+      const lineBias = (maxLine - item.lineIdx) * 75;
+      const delay = Math.round(lineBias + Math.random() * 300);
+      const dur = Math.round(520 + Math.random() * 220);
+      if (delay + dur > maxTotalMs) maxTotalMs = delay + dur;
+      item.el.style.setProperty('--drop-delay', delay + 'ms');
+      item.el.style.setProperty('--drop-dur', dur + 'ms');
+      item.el.classList.add('falling');
+    }
+
+    void els.titleBlock.offsetHeight;
+
+    for (const item of visibleItems) {
+      const dx = Math.round((Math.random() - 0.5) * 42);
+      const rot = Math.round((Math.random() - 0.5) * 72);
+      item.el.style.transform = `translate3d(${dx}px, ${dropDist}px, 0) rotate(${rot}deg)`;
+      item.el.style.opacity = '0';
+    }
+
+    typer.timerId = setTimeout(() => {
+      if (!typer.idleSleeping) return;
+      typer.dropping = false;
+      for (const item of typer.spans) {
+        item.el.classList.remove('visible', 'converting', 'falling');
+        item.el.style.transform = '';
+        item.el.style.opacity = '';
+        item.el.style.removeProperty('--drop-delay');
+        item.el.style.removeProperty('--drop-dur');
+      }
+      if (els.idleSleep) els.idleSleep.classList.add('visible');
+    }, Math.min(maxTotalMs, 780));
+  }
+
+  function wakeFromIdleSleep(startTypingNow) {
+    clearIdleTimer();
+    const wasSleeping = typer.idleSleeping;
+    if (wasSleeping) {
+      clearTypeTimer();
+      typer.idleSleeping = false;
+      typer.dropping = false;
+      els.root.classList.remove('idle-sleep');
+      if (els.idleSleep) els.idleSleep.classList.remove('visible');
+      typer.index = 0;
+      typer.holding = false;
+      typer.feeding = false;
+      typer.scrambling = false;
+      setTitlePushOffset(0, true);
+      for (const item of typer.spans) {
+        item.el.classList.remove('visible', 'converting', 'falling');
+        item.el.style.transform = '';
+        item.el.style.opacity = '';
+        item.el.style.removeProperty('--drop-delay');
+        item.el.style.removeProperty('--drop-dur');
+        item.el.textContent = item.char;
+      }
+      if (startTypingNow) {
+        revealLinesUpTo(0);
+        positionCursor();
+        scheduleNextChar(false);
+      } else {
+        // Restore full title statically while still paused, then re-arm 30s idle timer
+        typer.index = typer.spans.length;
+        for (const item of typer.spans) {
+          item.el.classList.add('visible');
+        }
+        revealLinesUpTo(Math.max(0, typer.lineEls.length - 1));
+        positionCursor();
+        scheduleIdleSleep();
+      }
+    } else if (!state.isPlaying) {
+      scheduleIdleSleep();
+    }
+  }
+
+  function startLineFeedToTop() {
+    if (!state.isPlaying) return;
+    const stageH = els.titleStage.getBoundingClientRect().height;
+    const blockH = els.titleBlock.getBoundingClientRect().height;
+    const targetOffset = Math.max(0, stageH - blockH);
+
+    if (targetOffset - typer.pushOffsetY <= 2) {
+      setTitlePushOffset(targetOffset, false);
+      enterHoldState();
+      return;
+    }
+
+    typer.feeding = true;
+    const lineH = Math.max(18, typer.fontSize * 0.96);
+
+    function stepFeed() {
+      if (!state.isPlaying) return;
+      const nextOffset = Math.min(targetOffset, typer.pushOffsetY + lineH);
+      setTitlePushOffset(nextOffset, false);
+      if (nextOffset < targetOffset - 1) {
+        typer.timerId = setTimeout(stepFeed, 130);
+      } else {
+        enterHoldState();
+      }
+    }
+
+    stepFeed();
+  }
+
+  function scheduleNextChar(immediate) {
+    clearTypeTimer();
+    if (!state.isPlaying || typer.spans.length === 0) {
+      positionCursor();
+      return;
+    }
+
+    if (typer.index >= typer.spans.length) {
+      typer.timerId = setTimeout(startLineFeedToTop, 420);
+      return;
+    }
+
+    const prevCh = typer.index > 0 ? typer.spans[typer.index - 1].char : '';
+    const delay = immediate ? 140 : randomTypeDelay(prevCh);
+    typer.timerId = setTimeout(() => {
+      if (!state.isPlaying) return;
+      if (typer.index < typer.spans.length) {
+        scrambleAndCommit(typer.spans[typer.index]);
+      }
+    }, delay);
+  }
+
+  const specCtx = els.canvas.getContext('2d');
+
+  function resizeCanvas() {
+    const dpr = window.devicePixelRatio || 1;
+    const rect = els.canvas.getBoundingClientRect();
+    els.canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    els.canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    specCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function updateOrientation() {
+    const rootW = els.root.clientWidth || window.innerWidth;
+    const rootH = els.root.clientHeight || window.innerHeight;
+    const landscape = rootW > rootH;
+    state.isLandscape = landscape;
+    els.root.classList.toggle('landscape', landscape);
+
+    let reelSize, playSize;
+    if (!landscape) {
+      const availW = rootW - 48;
+      reelSize = Math.max(72, Math.floor((availW - 12) / 2.62));
+      playSize = Math.max(42, Math.floor(reelSize * 0.56));
+    } else {
+      reelSize = Math.max(72, Math.min(Math.floor(rootH * 0.28), Math.floor((rootW - 96) / 3.2)));
+      playSize = Math.max(42, Math.floor(reelSize * 0.56));
+    }
+
+    els.root.style.setProperty('--reel-size', reelSize + 'px');
+    els.root.style.setProperty('--play-size', playSize + 'px');
+
+    resizeCanvas();
+    layoutTitle(false);
+    updateArtistMarquee(true);
+  }
+
+  function updateArtistMarquee(forceRestart) {
+    const text = state.artist || (state.hasLiveSession ? '' : 'DOUBLE-TAP FOR MUSIC');
+    if (!forceRestart && text === state.lastArtistRendered) return;
+    state.lastArtistRendered = text;
+
+    els.artistMarquee.classList.remove('scrolling');
+    els.artistName.textContent = text;
+    els.artistNameClone.textContent = '';
+
+    const rowW = els.artistRow.clientWidth;
+    const textW = els.artistName.scrollWidth;
+    if (rowW > 0 && textW > rowW + 2) {
+      const gapPx = 48;
+      const dist = Math.ceil(textW + gapPx);
+      const durSec = Math.max(5.5, (dist / 42) + 1.8);
+      els.artistNameClone.textContent = text;
+      els.artistMarquee.style.setProperty('--marquee-dist', dist + 'px');
+      els.artistMarquee.style.setProperty('--marquee-dur', durSec.toFixed(2) + 's');
+      void els.artistMarquee.offsetWidth;
+      els.artistMarquee.classList.add('scrolling');
+    }
+  }
+
+  function formatTime(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const m = Math.floor(totalSec / 60);
+    const s = totalSec % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function applyProgressVisuals(ratio, posMs, durMs) {
+    const clamped = Math.max(0, Math.min(1, ratio));
+    const pct = (clamped * 100).toFixed(2) + '%';
+    els.pillProgress.style.width = pct;
+    els.pillHead.style.left = pct;
+    els.timeReadout.textContent = `${formatTime(posMs)} / ${formatTime(durMs)}`;
+
+    const leftR  = (38 - clamped * 15).toFixed(1);
+    const rightR = (23 + clamped * 15).toFixed(1);
+    els.leftTape.setAttribute('r', leftR);
+    els.rightTape.setAttribute('r', rightR);
+  }
+
+  function syncDeckUI() {
+    updateArtistMarquee(false);
+    if (els.outLabel) els.outLabel.textContent = resolveOutputLabel();
+    updateQualityUI();
+    els.notifTrackTitle.textContent = state.title || 'READY';
+    els.notifTrackArtist.textContent = state.artist || '';
+
+    els.iconPlay.style.display  = state.isPlaying ? 'none' : 'block';
+    els.iconPause.style.display = state.isPlaying ? 'block' : 'none';
+
+    const dur = Math.max(0, state.durationMs);
+    const pos = Math.min(dur > 0 ? dur : state.positionMs, Math.max(0, state.positionMs));
+    const ratio = dur > 0 ? (pos / dur) : 0;
+
+    if (!state.seeking) {
+      applyProgressVisuals(ratio, pos, dur);
+    }
+  }
+
+  function loadDemoTrack(idx) {
+    clearIdleTimer();
+    els.root.classList.remove('idle-sleep');
+    state.demoIndex = (idx + DEMO_TRACKS.length) % DEMO_TRACKS.length;
+    const t = DEMO_TRACKS[state.demoIndex];
+    state.title = t.title;
+    state.artist = t.artist;
+    if (!state.isNative) {
+      state.outputDevice = t.output || '4.4 BAL';
+      state.outputKind = t.outputKind || 'wired';
+    }
+    state.quality = t.quality || '';
+    state.durationMs = t.durationMs;
+    state.positionMs = 0;
+    state.bgHex = t.bgHex;
+    state.bpm = t.bpm;
+    state.targetBpm = t.bpm;
+    state.bpmLocked = true;
+    state.phaseLocked = true;
+    state.cursorBeat = 0;
+    state.onsetBuf.length = 0;
+    state.simBeatPhase = 0;
+    state.cursorLitUntil = performance.now() + 120;
+    state.cursorNextAllowMs = 0;
+    applyPalette(t.bgHex);
+    syncDeckUI();
+    layoutTitle(true);
+  }
+
+  function renderFrame(now) {
+    const dt = Math.min(0.05, (now - state.lastTickMs) / 1000);
+    state.lastTickMs = now;
+
+    if ((!state.isNative || !state.hasLiveSession || state.forceDemo) && state.isPlaying) {
+      state.positionMs += dt * 1000;
+      if (state.durationMs > 0 && state.positionMs >= state.durationMs) {
+        loadDemoTrack(state.demoIndex + 1);
+      }
+      syncDeckUI();
+    }
+
+    // Gradual 30s overall desaturation while paused, smoothly blooming back to full color on play/touch
+    let targetSat = 1.0;
+    if (!state.isPlaying) {
+      if (typer.idleSleeping) {
+        targetSat = 0.06;
+      } else if (state.idleStartMs > 0) {
+        const elapsed = Math.max(0, now - state.idleStartMs);
+        const progress = Math.min(1, elapsed / IDLE_PAUSE_DROP_MS);
+        targetSat = 1.0 - progress * 0.94;
+      }
+    }
+    const satDiff = targetSat - state.currentSaturation;
+    if (Math.abs(satDiff) > 0.002) {
+      const satSpeed = satDiff > 0 ? 3.2 : 4.0;
+      state.currentSaturation += satDiff * Math.min(1, dt * satSpeed);
+    } else {
+      state.currentSaturation = targetSat;
+    }
+    const satQ = Math.round(state.currentSaturation * 100) / 100;
+    if (satQ !== state.lastRenderedSat) {
+      state.lastRenderedSat = satQ;
+      els.root.style.filter = satQ >= 0.995 ? '' : `saturate(${satQ.toFixed(2)})`;
+    }
+
+    if (state.isPlaying) {
+      state.reelAngle = (state.reelAngle + dt * 62) % 360;
+      const rot = `rotate(${state.reelAngle.toFixed(1)} 50 50)`;
+      els.leftRotor.setAttribute('transform', rot);
+      els.rightRotor.setAttribute('transform', rot);
+
+      // Keep BPM accumulator running smoothly so switching KICK <-> BPM is seamless
+      const bpmDiff = state.targetBpm - state.bpm;
+      if (Math.abs(bpmDiff) > 0.05) {
+        state.bpm += bpmDiff * Math.min(1, dt * 1.8);
+      } else {
+        state.bpm = state.targetBpm;
+      }
+      const clampedBpm = Math.max(60, Math.min(220, state.bpm || 128));
+      const bps = clampedBpm / 60;
+      const beatMs = 60000 / clampedBpm;
+      state.cursorBeat = (state.cursorBeat + dt * bps) % 2.0;
+
+      const useRealNow = state.hasRealSpectrum && (now - state.lastRealSignalMs < 1100);
+      if (!useRealNow) {
+        const prevSim = state.simBeatPhase;
+        state.simBeatPhase = (state.simBeatPhase + dt * bps) % 1.0;
+        if (state.simBeatPhase < prevSim) {
+          state.cursorLitUntil = now + 125;
+        }
+      }
+
+      if (els.cursor.classList.contains('active')) {
+        if (typer.scrambling) {
+          els.cursor.style.opacity = '1';
+        } else if (state.cursorMode === 'BPM') {
+          const offsetBeats = useRealNow ? (BPM_LATENCY_LEAD_MS / beatMs) : 0;
+          const displayPhase = (((state.cursorBeat + offsetBeats) % 1.0) + 1.0) % 1.0;
+          els.cursor.style.opacity = displayPhase < 0.36 ? '1' : '0';
+        } else {
+          els.cursor.style.opacity = now < state.cursorLitUntil ? '1' : '0';
+        }
+      }
+    }
+
+    const cfg = getConfig();
+    const w = els.canvas.clientWidth;
+    const h = els.canvas.clientHeight;
+    specCtx.clearRect(0, 0, w, h);
+
+    const barCount = cfg.bars;
+    const gap = state.isLandscape ? 4 : 5;
+    const barW = Math.max(2, (w - gap * (barCount - 1)) / barCount);
+    specCtx.fillStyle = state.palette ? state.palette.graphColor : '#2B4549';
+
+    const useReal = state.hasRealSpectrum && (now - state.lastRealSignalMs < 1100);
+    const tSec = now * 0.001;
+    const beatHz = (state.bpm || 128) / 60;
+
+    for (let i = 0; i < barCount; i++) {
+      let target = 0;
+      if (useReal && state.isPlaying) {
+        const startIdx = Math.floor((i / barCount) * 42);
+        const endIdx = Math.max(startIdx + 1, Math.floor(((i + 1) / barCount) * 42));
+        let sum = 0;
+        for (let b = startIdx; b < endIdx && b < 42; b++) {
+          sum += state.realBands[b];
+        }
+        target = Math.min(1, sum / Math.max(1, endIdx - startIdx));
+      } else if (state.isPlaying) {
+        const posNorm = i / barCount;
+        const beat = Math.pow(0.5 + 0.5 * Math.sin(tSec * Math.PI * beatHz), 2.4);
+        const wave = 0.5 + 0.5 * Math.sin(tSec * (3.1 + i * 0.27) + i * 0.7);
+        const bassWeight = 1.0 - posNorm * 0.45;
+        target = Math.min(0.95, 0.14 + beat * 0.45 * bassWeight + wave * 0.32);
+      }
+
+      const prev = state.displayBands[i];
+      state.displayBands[i] = target > prev
+        ? prev * 0.35 + target * 0.65
+        : prev * 0.78 + target * 0.22;
+
+      const barH = Math.round(state.displayBands[i] * h * 0.94);
+      if (barH > 0) {
+        const x = Math.round(i * (barW + gap));
+        specCtx.fillRect(x, h - barH, Math.floor(barW), barH);
+      }
+    }
+
+    requestAnimationFrame(renderFrame);
+  }
+
+  window.mikuOnMedia = function(data) {
+    if (!data || state.forceDemo) return;
+    if (!data.hasSession) {
+      state.hasLiveSession = false;
+      state.activePackageName = '';
+      if (!state.isPlaying && !typer.idleSleeping && state.idleTimerId === null) {
+        scheduleIdleSleep();
+      }
+      return;
+    }
+    state.hasLiveSession = true;
+    state.activePackageName = (typeof data.packageName === 'string') ? data.packageName : '';
+
+    const titleChanged = (data.title && data.title !== state.title);
+    const playChanged  = (Boolean(data.isPlaying) !== state.isPlaying);
+
+    if (data.title) state.title = data.title;
+    state.artist = data.artist || '';
+    if (typeof data.quality === 'string' && data.quality.trim()) {
+      state.nativeQuality = data.quality.trim();
+    } else {
+      state.quality = '';
+    }
+    state.isPlaying = Boolean(data.isPlaying);
+    if (performance.now() >= state.seekLockUntil) {
+      state.positionMs = Number(data.positionMs) || 0;
+    }
+    state.durationMs = Number(data.durationMs) || 0;
+
+    if (typeof data.bpm === 'number' && data.bpm > 40 && data.bpm < 260) {
+      state.bpm = data.bpm;
+      state.targetBpm = data.bpm;
+      state.bpmLocked = true;
+    } else if (titleChanged) {
+      state.bpm = 128;
+      state.targetBpm = 128;
+      state.bpmLocked = false;
+      state.phaseLocked = false;
+      state.cursorBeat = 0;
+      state.onsetBuf.length = 0;
+      state.lastBpmEvalMs = 0;
+      state.lastOnsetPullMs = 0;
+      state.simBeatPhase = 0;
+      state.kickPeak = 0.12;
+      state.kickAvg = 0.10;
+      state.prevKick = 0;
+      state.kickFluxAvg = 0.02;
+      state.prevVocal = 0;
+      state.vocalAvg = 0.10;
+      state.cursorLitUntil = performance.now() + 115;
+      state.cursorNextAllowMs = 0;
+      state.prevRealBands.fill(0);
+    }
+
+    if (data.bgHex && data.bgHex !== state.bgHex) {
+      state.bgHex = data.bgHex;
+      applyPalette(state.bgHex);
+    }
+
+    syncDeckUI();
+    if (titleChanged) {
+      clearIdleTimer();
+      typer.idleSleeping = false;
+      els.root.classList.remove('idle-sleep');
+      if (els.idleSleep) els.idleSleep.classList.remove('visible');
+      layoutTitle(true);
+      if (!state.isPlaying) scheduleIdleSleep();
+    } else if (playChanged) {
+      if (state.isPlaying) {
+        clearIdleTimer();
+        if (typer.idleSleeping) {
+          wakeFromIdleSleep(true);
+        } else if (typer.dropping) {
+          resetTitleForRetype();
+        } else if (typer.holding) {
+          enterHoldState();
+        } else {
+          scheduleNextChar(false);
+        }
+      } else {
+        clearTypeTimer();
+        positionCursor();
+        scheduleIdleSleep();
+      }
+    } else if (!state.isPlaying && !typer.idleSleeping && state.idleTimerId === null) {
+      scheduleIdleSleep();
+    }
+  };
+
+  window.mikuOnSystem = function(sys) {
+    if (!sys) return;
+    if (sys.output) state.outputDevice = sys.output;
+    if (sys.outputKind) state.outputKind = sys.outputKind;
+    if (typeof sys.outputExact === 'boolean') state.outputExact = sys.outputExact;
+    if (els.outLabel) els.outLabel.textContent = resolveOutputLabel();
+    if (typeof sys.volume === 'number') els.volLabel.textContent = 'VOL ' + sys.volume;
+    if (typeof sys.audioQuality === 'string') {
+      state.nativeQuality = sys.audioQuality.trim();
+    }
+    updateQualityUI();
+    if (sys.time) {
+      els.clockLabel.textContent = sys.time;
+      els.notifClock.textContent = sys.time + ' · NOTIFICATIONS';
+    }
+    if (typeof sys.battery === 'number') {
+      els.batLabel.textContent = 'BAT ' + sys.battery + '%' + (sys.charging ? '+' : '');
+    }
+    if (els.tagNotif) {
+      els.tagNotif.textContent = sys.hasNotificationAccess ? 'OK' : '未許可';
+      els.tagNotif.classList.toggle('warn', !sys.hasNotificationAccess);
+    }
+    if (els.tagAudio) {
+      els.tagAudio.textContent = sys.hasAudioPermission ? 'OK' : '未許可';
+      els.tagAudio.classList.toggle('warn', !sys.hasAudioPermission);
+    }
+    if (els.tagBt && typeof sys.hasBluetoothPermission === 'boolean') {
+      els.tagBt.textContent = sys.hasBluetoothPermission ? 'OK' : '未許可';
+      els.tagBt.classList.toggle('warn', !sys.hasBluetoothPermission);
+    }
+    if (els.tagHome && typeof sys.isDefaultHome === 'boolean') {
+      els.tagHome.textContent = sys.isDefaultHome ? 'OK' : '未設定';
+      els.tagHome.classList.toggle('warn', !sys.isDefaultHome);
+    }
+  };
+
+  let nativePeak = 0.20;
+  window.mikuOnSpectrum = function(bands, hasRealSignal, kickRaw, vocalRaw) {
+    if (!Array.isArray(bands)) return;
+    let maxVal = 0;
+    const len = Math.min(42, bands.length);
+    for (let i = 0; i < len; i++) {
+      const v = Number(bands[i]) || 0;
+      if (v > maxVal) maxVal = v;
+    }
+    const signalPresent = Boolean(hasRealSignal) || maxVal > 0.003;
+    if (signalPresent) {
+      nativePeak = nativePeak * 0.90 + Math.max(0.05, maxVal) * 0.10;
+      const gain = 1 / Math.max(0.10, nativePeak);
+      for (let i = 0; i < len; i++) {
+        const v = Math.max(0, Number(bands[i]) || 0);
+        const boosted = Math.min(1, Math.log1p(v * gain * 3.8) / Math.log1p(3.8));
+        state.realBands[i] = boosted;
+      }
+      state.hasRealSpectrum = true;
+      state.lastRealSignalMs = performance.now();
+
+      // Use native Hz-isolated Kick/Bass (35..145 Hz) vs Vocal (300..3200 Hz) energies
+      let kVal;
+      let vVal;
+      if (typeof kickRaw === 'number' && !Number.isNaN(kickRaw)) {
+        kVal = Math.max(0, kickRaw);
+        vVal = (typeof vocalRaw === 'number' && !Number.isNaN(vocalRaw)) ? Math.max(0, vocalRaw) : 0;
+      } else {
+        // Fallback if called without native kick/vocal args: lowest 3 bands only
+        kVal = ((Number(bands[0]) || 0) + (Number(bands[1]) || 0) + (Number(bands[2]) || 0)) / 3;
+        vVal = ((Number(bands[10]) || 0) + (Number(bands[12]) || 0) + (Number(bands[14]) || 0) + (Number(bands[16]) || 0)) / 4;
+      }
+
+      const nowMs = state.lastRealSignalMs;
+      // Adaptive gain specifically on kick/bass band so quiet mixes still punch cleanly
+      state.kickPeak = Math.max(0.035, state.kickPeak * 0.965 + Math.max(0.035, kVal) * 0.035);
+      if (kVal > state.kickPeak) state.kickPeak = state.kickPeak * 0.65 + kVal * 0.35;
+      const kickNorm = Math.min(1.0, kVal / Math.max(0.035, state.kickPeak));
+
+      const kickFlux = Math.max(0, kickNorm - state.prevKick);
+      const vocalFlux = Math.max(0, vVal - state.prevVocal);
+
+      state.kickAvg = state.kickAvg * 0.90 + kickNorm * 0.10;
+      state.kickFluxAvg = state.kickFluxAvg * 0.88 + kickFlux * 0.12;
+      state.vocalAvg = state.vocalAvg * 0.90 + vVal * 0.10;
+
+      // Vocal-only rejection:
+      // - Require genuine absolute low-end presence (kVal > 0.012)
+      // - Reject frames where mid/vocal dominates low-end by a wide margin (acapella / female vocal solo)
+      const hasRealBassFloor = kVal > 0.012;
+      const notVocalDominated = (kVal >= vVal * 0.42) || (kickFlux > Math.max(0.14, state.kickFluxAvg * 2.1) && kVal >= vVal * 0.25);
+
+      // Kick / bass punch onset: crisp upward jump in 35..145 Hz band above moving baseline
+      const sharpKickAttack = kickFlux > Math.max(0.075, state.kickFluxAvg * 1.65)
+        && kickNorm > Math.max(0.32, state.kickAvg * 1.12);
+      const heavyBassHit = kickNorm > Math.max(0.56, state.kickAvg * 1.38)
+        && kickFlux > 0.035;
+
+      if (hasRealBassFloor && notVocalDominated && (sharpKickAttack || heavyBassHit) && nowMs >= state.cursorNextAllowMs) {
+        // Snappy kick blink: ON 105ms, then forced OFF gap before next kick (min 185ms period)
+        state.cursorLitUntil = nowMs + 105;
+        state.cursorNextAllowMs = nowMs + 185;
+      }
+
+      // Feed kick/bass-isolated onset envelope into BPM autocorrelation estimator
+      const bpmOnset = (hasRealBassFloor && notVocalDominated)
+        ? Math.max(0, kickFlux - state.kickFluxAvg * 0.65)
+        : 0;
+      state.onsetBuf.push({ t: nowMs, v: bpmOnset });
+      if (state.onsetBuf.length > state.onsetMaxLen) {
+        state.onsetBuf.shift();
+      }
+
+      if (state.phaseLocked && bpmOnset > Math.max(0.06, state.kickFluxAvg * 1.2) && (nowMs - state.lastOnsetPullMs) > 250) {
+        const curPhase = state.cursorBeat % 1.0;
+        const err = curPhase > 0.5 ? (1.0 - curPhase) : -curPhase;
+        if (Math.abs(err) < 0.22) {
+          state.lastOnsetPullMs = nowMs;
+          state.cursorBeat = (state.cursorBeat + err * 0.08 + 2.0) % 2.0;
+        }
+      }
+
+      if (state.onsetBuf.length >= 60 && (nowMs - state.lastBpmEvalMs) >= 850) {
+        state.lastBpmEvalMs = nowMs;
+        const buf = state.onsetBuf;
+        const n = buf.length;
+        const spanMs = buf[n - 1].t - buf[0].t;
+        if (spanMs > 2000 && spanMs < 12000) {
+          const avgDt = spanMs / (n - 1);
+          const minLag = Math.max(6, Math.floor((60000 / 190) / avgDt));
+          const maxLag = Math.min(Math.floor(n * 0.48), Math.ceil((60000 / 78) / avgDt));
+
+          let bestScore = 0;
+          let bestLag = -1;
+          let meanScore = 0;
+          let lagCount = 0;
+
+          for (let lag = minLag; lag <= maxLag; lag++) {
+            let sum = 0;
+            const pairs = n - lag;
+            for (let i = 0; i < pairs; i++) {
+              sum += buf[i].v * buf[i + lag].v;
+            }
+            const norm = sum / Math.max(1, pairs);
+            const candBpm = 60000 / (lag * avgDt);
+            const z = (Math.log2(candBpm / 132)) / 0.58;
+            const prior = Math.exp(-0.5 * z * z);
+            const score = norm * (0.65 + 0.35 * prior);
+            meanScore += score;
+            lagCount++;
+            if (score > bestScore) {
+              bestScore = score;
+              bestLag = lag;
+            }
+          }
+
+          meanScore = lagCount > 0 ? (meanScore / lagCount) : 0;
+          if (bestLag > 0 && bestScore > 0.0005 && bestScore > meanScore * 1.25) {
+            let refinedLag = bestLag;
+            if (bestLag > minLag && bestLag < maxLag) {
+              const corrAt = (lg) => {
+                let s = 0;
+                const p = n - lg;
+                for (let i = 0; i < p; i++) s += buf[i].v * buf[i + lg].v;
+                return s / Math.max(1, p);
+              };
+              const yL = corrAt(bestLag - 1);
+              const yC = corrAt(bestLag);
+              const yR = corrAt(bestLag + 1);
+              const denom = (yL - 2 * yC + yR);
+              if (Math.abs(denom) > 1e-9) {
+                const shift = 0.5 * (yL - yR) / denom;
+                if (shift > -0.5 && shift < 0.5) refinedLag = bestLag + shift;
+              }
+            }
+
+            let estBpm = 60000 / (refinedLag * avgDt);
+            while (estBpm < 78) estBpm *= 2;
+            while (estBpm > 190) estBpm /= 2;
+
+            if (!state.bpmLocked) {
+              state.targetBpm = estBpm;
+              state.bpm = estBpm;
+              state.bpmLocked = true;
+            } else {
+              const ratio = estBpm / state.targetBpm;
+              if (ratio > 1.85 && ratio < 2.15) estBpm *= 0.5;
+              else if (ratio > 0.46 && ratio < 0.54) estBpm *= 2.0;
+              state.targetBpm = state.targetBpm * 0.72 + estBpm * 0.28;
+            }
+
+            const periodMs = 60000 / state.targetBpm;
+            let sumCos = 0;
+            let sumSin = 0;
+            let sumW = 0;
+            for (let i = 0; i < n; i++) {
+              const v = buf[i].v;
+              if (v <= 0) continue;
+              const w = (0.35 + 0.65 * (i / n)) * v;
+              const ang = 2 * Math.PI * ((nowMs - buf[i].t) / periodMs);
+              sumCos += w * Math.cos(ang);
+              sumSin += w * Math.sin(ang);
+              sumW += w;
+            }
+            const coherence = sumW > 0 ? (Math.hypot(sumCos, sumSin) / sumW) : 0;
+            if (coherence > 0.14) {
+              let estPhase = Math.atan2(sumSin, sumCos) / (2 * Math.PI);
+              if (estPhase < 0) estPhase += 1.0;
+
+              const curPhase = state.cursorBeat % 1.0;
+              let phaseErr = estPhase - curPhase;
+              if (phaseErr > 0.5) phaseErr -= 1.0;
+              if (phaseErr < -0.5) phaseErr += 1.0;
+
+              if (!state.phaseLocked) {
+                state.cursorBeat = (state.cursorBeat + phaseErr + 2.0) % 2.0;
+                state.phaseLocked = true;
+              } else {
+                const gainPhase = (Math.abs(phaseErr) > 0.30 && coherence > 0.26) ? 0.58 : 0.30;
+                state.cursorBeat = (state.cursorBeat + phaseErr * gainPhase + 2.0) % 2.0;
+              }
+            }
+          }
+        }
+      }
+
+      state.prevKick = state.prevKick * 0.35 + kickNorm * 0.65;
+      state.prevVocal = state.prevVocal * 0.40 + vVal * 0.60;
+    }
+  };
+
+  window.mikuCloseOverlay = function() {
+    if (els.ovAppPicker && els.ovAppPicker.classList.contains('open')) {
+      els.ovAppPicker.classList.remove('open');
+      return;
+    }
+    els.ovApps.classList.remove('open');
+    els.ovSettings.classList.remove('open');
+    els.ovNotif.classList.remove('open');
+  };
+
+  function getAppEntries() {
+    if (state.isNative) {
+      try {
+        return JSON.parse(window.MikuNative.getInstalledApps() || '[]');
+      } catch (_) {
+        return [];
+      }
+    }
+    return [
+      { label: 'Music Player', pkg: 'com.example.music' },
+      { label: 'Streaming Audio', pkg: 'com.example.stream' },
+      { label: 'Settings', pkg: 'com.android.settings' }
+    ];
+  }
+
+  function openAppsDrawer() {
+    els.appsList.innerHTML = '';
+    const apps = getAppEntries();
+    for (const app of apps) {
+      const b = document.createElement('button');
+      b.className = 'app-item';
+      b.innerHTML = `<span>${escapeHtml(app.label)}</span><span class="item-tag">OPEN</span>`;
+      b.addEventListener('click', () => {
+        els.ovApps.classList.remove('open');
+        if (state.isNative) window.MikuNative.launchApp(app.pkg);
+      });
+      els.appsList.appendChild(b);
+    }
+    els.ovApps.classList.add('open');
+  }
+
+  function openAppPickerOverlay() {
+    if (!els.appPickerList || !els.ovAppPicker) return;
+    els.appPickerList.innerHTML = '';
+
+    const currentPkg = (state.doubleTapApp && state.doubleTapApp.pkg) ? state.doubleTapApp.pkg : '';
+
+    const autoBtn = document.createElement('button');
+    autoBtn.className = 'app-item';
+    autoBtn.innerHTML = `<span>自動（再生中の音楽アプリを開く）</span><span class="item-tag">${currentPkg === '' ? '選択中' : 'AUTO'}</span>`;
+    autoBtn.addEventListener('click', () => {
+      saveDoubleTapApp('', '');
+      els.ovAppPicker.classList.remove('open');
+    });
+    els.appPickerList.appendChild(autoBtn);
+
+    const apps = getAppEntries();
+    for (const app of apps) {
+      const isSelected = app.pkg === currentPkg;
+      const b = document.createElement('button');
+      b.className = 'app-item';
+      b.innerHTML = `<span>${escapeHtml(app.label)}</span><span class="item-tag">${isSelected ? '選択中' : 'SELECT'}</span>`;
+      b.addEventListener('click', () => {
+        saveDoubleTapApp(app.pkg, app.label);
+        els.ovAppPicker.classList.remove('open');
+      });
+      els.appPickerList.appendChild(b);
+    }
+    els.ovAppPicker.classList.add('open');
+  }
+
+  function launchDoubleTapMusicApp() {
+    const chosenPkg = state.doubleTapApp && state.doubleTapApp.pkg ? state.doubleTapApp.pkg : '';
+    const targetPkg = chosenPkg || state.activePackageName || '';
+    if (targetPkg) {
+      if (state.isNative) {
+        window.MikuNative.launchApp(targetPkg);
+      }
+      return;
+    }
+    openAppPickerOverlay();
+  }
+
+  function openSettingsOverlay() {
+    els.tagDemo.textContent = state.forceDemo ? 'ON' : 'AUTO';
+    syncCursorModeUI();
+    syncDoubleTapAppUI();
+    els.ovSettings.classList.add('open');
+  }
+
+  function openNotificationShade() {
+    if (state.isNative && typeof window.MikuNative.expandNotifications === 'function') {
+      try {
+        window.MikuNative.expandNotifications();
+        return;
+      } catch (_) {}
+    }
+    els.ovNotif.classList.add('open');
+  }
+
+  function isOverlayOpen() {
+    return els.ovApps.classList.contains('open')
+      || els.ovSettings.classList.contains('open')
+      || els.ovNotif.classList.contains('open')
+      || (els.ovAppPicker && els.ovAppPicker.classList.contains('open'));
+  }
+
+  // Prevent Android WebView contextmenu / text selection callout from cancelling long-press or drags
+  document.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+  });
+
+  function closestEl(target, selector) {
+    if (!target) return null;
+    if (typeof target.closest === 'function') return target.closest(selector);
+    if (target.parentElement && typeof target.parentElement.closest === 'function') {
+      return target.parentElement.closest(selector);
+    }
+    return null;
+  }
+
+  function ratioFromPillX(clientX) {
+    const rect = els.controls.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (clientX - rect.left) / Math.max(1, rect.width)));
+  }
+
+  function isInSwipeZone(clientY) {
+    // Allow vertical swipes from anywhere down through the pill music controls,
+    // excluding only the bottom 44px edge so Android system navigation gesture never conflicts
+    const ctrlRect = els.controls.getBoundingClientRect();
+    const bottomSafeLimit = Math.min(window.innerHeight - 44, ctrlRect.bottom + 8);
+    return clientY <= bottomSafeLimit;
+  }
+
+  const gesture = {
+    active: false,
+    isTouch: false,
+    touchId: null,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    lastY: 0,
+    onControls: false,
+    onButton: false,
+    inSwipeZone: false,
+    mode: 'idle',
+    longPressTimer: null,
+    longPressFired: false,
+    lastTapTime: 0,
+    lastTapX: 0,
+    lastTapY: 0,
+    lastTouchEndMs: 0
+  };
+
+  function cancelLongPress() {
+    if (gesture.longPressTimer !== null) {
+      clearTimeout(gesture.longPressTimer);
+      gesture.longPressTimer = null;
+    }
+    els.longpressBar.classList.remove('charging');
+  }
+
+  function handleGestureStart(x, y, target, isTouch, id) {
+    if (!state.isPlaying) wakeFromIdleSleep(false);
+
+    const onControls = Boolean(closestEl(target, '#controls'));
+    const onButton = Boolean(closestEl(target, 'button'));
+    const onOverlayScroll = Boolean(closestEl(target, '.ov-list'));
+    const overlayOpen = isOverlayOpen();
+
+    gesture.active = true;
+    gesture.isTouch = isTouch;
+    gesture.touchId = isTouch ? id : null;
+    gesture.pointerId = isTouch ? null : id;
+    gesture.startX = x;
+    gesture.startY = y;
+    gesture.lastX = x;
+    gesture.lastY = y;
+    gesture.onControls = onControls;
+    gesture.onButton = onButton;
+    gesture.inSwipeZone = isInSwipeZone(y);
+    gesture.mode = 'idle';
+    gesture.longPressFired = false;
+
+    cancelLongPress();
+
+    // Start 500ms long-press for SETTINGS when pressing on background
+    if (!overlayOpen && !onControls && !onButton && !onOverlayScroll) {
+      void els.longpressBar.offsetWidth;
+      els.longpressBar.classList.add('charging');
+      gesture.longPressTimer = setTimeout(() => {
+        if (!gesture.active || gesture.mode !== 'idle') return;
+        gesture.longPressFired = true;
+        gesture.active = false;
+        els.longpressBar.classList.remove('charging');
+        state.suppressClickUntil = performance.now() + 350;
+        openSettingsOverlay();
+      }, 500);
+    }
+  }
+
+  function handleGestureMove(x, y, rawEvent) {
+    if (!gesture.active) return;
+    gesture.lastX = x;
+    gesture.lastY = y;
+    const dx = x - gesture.startX;
+    const dy = y - gesture.startY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > 22) {
+      cancelLongPress();
+    }
+
+    if (gesture.mode === 'idle') {
+      // Horizontal slide on pill controls -> Seek mode (responsive 6px threshold)
+      if (gesture.onControls && !isOverlayOpen() && Math.abs(dx) >= 6 && Math.abs(dx) >= Math.abs(dy) * 0.85) {
+        gesture.mode = 'seek';
+        state.seeking = true;
+        els.controls.classList.add('seeking');
+      } else if (Math.abs(dy) >= 16 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        gesture.mode = 'vswipe';
+      }
+    }
+
+    if (gesture.mode === 'seek') {
+      if (rawEvent && rawEvent.cancelable) rawEvent.preventDefault();
+      const ratio = ratioFromPillX(x);
+      const posMs = Math.round(ratio * state.durationMs);
+      applyProgressVisuals(ratio, posMs, state.durationMs);
+    } else if (!isOverlayOpen() && dist >= 5 && rawEvent && rawEvent.cancelable) {
+      // Prevent Android WebView from hijacking drags/swipes as browser scroll while keeping clean button taps intact
+      rawEvent.preventDefault();
+    }
+  }
+
+  function handleGestureEnd(x, y, commit) {
+    if (!gesture.active) return;
+    const wasMode = gesture.mode;
+    const wasLongPress = gesture.longPressFired;
+    const onControls = gesture.onControls;
+    const onButton = gesture.onButton;
+    const inSwipeZone = gesture.inSwipeZone;
+
+    gesture.active = false;
+    gesture.mode = 'idle';
+    gesture.touchId = null;
+    gesture.pointerId = null;
+    cancelLongPress();
+
+    if (wasLongPress) return;
+
+    // [1] Finish horizontal slide seek (commit even on edge touchcancel if user already dragged)
+    if (wasMode === 'seek') {
+      state.seeking = false;
+      els.controls.classList.remove('seeking');
+      state.suppressClickUntil = performance.now() + 350;
+      if (state.durationMs > 0) {
+        const ratio = ratioFromPillX(x);
+        const targetMs = Math.round(ratio * state.durationMs);
+        state.positionMs = targetMs;
+        state.seekLockUntil = performance.now() + 900;
+        if (state.isNative && !state.forceDemo) {
+          window.MikuNative.seekTo(targetMs);
+        }
+        syncDeckUI();
+      }
+      return;
+    }
+
+    if (!commit) return;
+
+    const dx = x - gesture.startX;
+    const dy = y - gesture.startY;
+    const dist = Math.hypot(dx, dy);
+
+    const notifOpen = els.ovNotif.classList.contains('open');
+    const appsOpen = els.ovApps.classList.contains('open');
+    const settingsOpen = els.ovSettings.classList.contains('open');
+    const pickerOpen = Boolean(els.ovAppPicker && els.ovAppPicker.classList.contains('open'));
+    const overlayOpen = notifOpen || appsOpen || settingsOpen || pickerOpen;
+
+    // [2] Vertical Swipes (Apps drawer / Notifications / Close overlay)
+    if (Math.abs(dy) >= 42 && Math.abs(dy) > Math.abs(dx) * 1.2) {
+      gesture.lastTapTime = 0;
+      state.suppressClickUntil = performance.now() + 350;
+      if (dy > 0) {
+        const settingsList = els.ovSettings.querySelector('.ov-list');
+        if (pickerOpen && els.appPickerList.scrollTop <= 2) {
+          els.ovAppPicker.classList.remove('open');
+        } else if (appsOpen && els.appsList.scrollTop <= 2) {
+          els.ovApps.classList.remove('open');
+        } else if (settingsOpen && (!settingsList || settingsList.scrollTop <= 2)) {
+          els.ovSettings.classList.remove('open');
+        } else if (!overlayOpen && inSwipeZone) {
+          openNotificationShade();
+        }
+      } else {
+        if (notifOpen) {
+          els.ovNotif.classList.remove('open');
+        } else if (!overlayOpen && inSwipeZone) {
+          openAppsDrawer();
+        }
+      }
+      return;
+    }
+
+    // [3] Double-Tap on background -> Launch configured music app (or active player)
+    if (!overlayOpen && !onControls && !onButton && dist < 24) {
+      const now = performance.now();
+      const tapDelta = now - gesture.lastTapTime;
+      const tapDist = Math.hypot(x - gesture.lastTapX, y - gesture.lastTapY);
+      if (tapDelta > 40 && tapDelta < 450 && tapDist < 56) {
+        gesture.lastTapTime = 0;
+        launchDoubleTapMusicApp();
+      } else {
+        gesture.lastTapTime = now;
+        gesture.lastTapX = x;
+        gesture.lastTapY = y;
+      }
+    }
+  }
+
+  // Touch events (primary on Android WebView - immune to pointercancel hijacking)
+  document.addEventListener('touchstart', (e) => {
+    if (!e.changedTouches || e.changedTouches.length === 0) return;
+    if (gesture.active && gesture.isTouch) return;
+    const t = e.changedTouches[0];
+    handleGestureStart(t.clientX, t.clientY, e.target, true, t.identifier);
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (!gesture.active || !gesture.isTouch) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === gesture.touchId) {
+        handleGestureMove(t.clientX, t.clientY, e);
+        break;
+      }
+    }
+  }, { passive: false });
+
+  document.addEventListener('touchend', (e) => {
+    gesture.lastTouchEndMs = performance.now();
+    if (!gesture.active || !gesture.isTouch) return;
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === gesture.touchId) {
+        handleGestureEnd(t.clientX, t.clientY, true);
+        break;
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchcancel', () => {
+    if (gesture.active && gesture.isTouch) {
+      handleGestureEnd(gesture.lastX, gesture.lastY, false);
+    }
+  }, { passive: true });
+
+  // Pointer fallback for desktop mouse / stylus testing (ignored when touch is active)
+  document.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch' || (performance.now() - gesture.lastTouchEndMs) < 500) return;
+    handleGestureStart(e.clientX, e.clientY, e.target, false, e.pointerId);
+  });
+
+  document.addEventListener('pointermove', (e) => {
+    if (!gesture.active || gesture.isTouch || e.pointerId !== gesture.pointerId) return;
+    handleGestureMove(e.clientX, e.clientY, e);
+  });
+
+  document.addEventListener('pointerup', (e) => {
+    if (!gesture.active || gesture.isTouch || e.pointerId !== gesture.pointerId) return;
+    handleGestureEnd(e.clientX, e.clientY, true);
+  });
+
+  document.addEventListener('pointercancel', (e) => {
+    if (!gesture.active || gesture.isTouch || e.pointerId !== gesture.pointerId) return;
+    handleGestureEnd(gesture.lastX, gesture.lastY, false);
+  });
+
+  els.btnPlay.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (performance.now() < state.suppressClickUntil) return;
+    if (state.isNative && !state.forceDemo) {
+      window.MikuNative.playPause();
+    } else {
+      state.isPlaying = !state.isPlaying;
+      syncDeckUI();
+      if (state.isPlaying) {
+        clearIdleTimer();
+        if (typer.idleSleeping) wakeFromIdleSleep(true);
+        else if (typer.dropping) resetTitleForRetype();
+        else if (typer.holding) enterHoldState();
+        else scheduleNextChar(false);
+      } else {
+        clearTypeTimer();
+        positionCursor();
+        scheduleIdleSleep();
+      }
+    }
+  });
+
+  els.btnPrev.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (performance.now() < state.suppressClickUntil) return;
+    if (state.isNative && !state.forceDemo) window.MikuNative.prevTrack();
+    else loadDemoTrack(state.demoIndex - 1);
+  });
+
+  els.btnNext.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (performance.now() < state.suppressClickUntil) return;
+    if (state.isNative && !state.forceDemo) window.MikuNative.nextTrack();
+    else loadDemoTrack(state.demoIndex + 1);
+  });
+
+  document.querySelectorAll('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', window.mikuCloseOverlay);
+  });
+
+  document.getElementById('set-notif').addEventListener('click', () => {
+    if (state.isNative) window.MikuNative.openNotificationListenerSettings();
+  });
+  document.getElementById('set-audio').addEventListener('click', () => {
+    if (state.isNative) window.MikuNative.requestAudioPermission();
+  });
+  document.getElementById('set-bt').addEventListener('click', () => {
+    if (state.isNative && typeof window.MikuNative.requestBluetoothPermission === 'function') {
+      window.MikuNative.requestBluetoothPermission();
+    }
+  });
+  document.getElementById('set-music-app').addEventListener('click', openAppPickerOverlay);
+  document.getElementById('btn-picker-back').addEventListener('click', () => {
+    if (els.ovAppPicker) els.ovAppPicker.classList.remove('open');
+  });
+  document.getElementById('set-cursor-mode').addEventListener('click', cycleCursorMode);
+  document.getElementById('set-home').addEventListener('click', () => {
+    if (state.isNative) window.MikuNative.openHomeSettings();
+  });
+  document.getElementById('set-sys').addEventListener('click', () => {
+    if (state.isNative) window.MikuNative.openSystemSettings();
+  });
+  document.getElementById('set-demo').addEventListener('click', () => {
+    state.forceDemo = !state.forceDemo;
+    els.tagDemo.textContent = state.forceDemo ? 'ON' : 'AUTO';
+    if (state.forceDemo) {
+      state.isPlaying = true;
+      loadDemoTrack(state.demoIndex);
+    }
+  });
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  window.addEventListener('resize', updateOrientation);
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      layoutTitle(false);
+      updateArtistMarquee(true);
+    });
+  }
+
+  if (!state.isNative) {
+    const updateClock = () => {
+      const d = new Date();
+      const t = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+      els.clockLabel.textContent = t;
+      els.notifClock.textContent = t + ' · NOTIFICATIONS';
+    };
+    updateClock();
+    setInterval(updateClock, 1000);
+  }
+
+  syncCursorModeUI();
+  syncDoubleTapAppUI();
+  applyPalette(state.bgHex);
+  updateOrientation();
+  loadDemoTrack(0);
+  requestAnimationFrame(renderFrame);
+})();
+</script>
+</body>
+</html>
