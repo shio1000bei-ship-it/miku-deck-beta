@@ -633,6 +633,9 @@
   body.neon-mode {
     background: #000000;
     --neon-char-glow: drop-shadow(0 0 8px rgba(var(--primary-rgb), 0.90));
+    --neon-title-glow:
+      drop-shadow(0 0 6px rgba(var(--primary-rgb), 1.0))
+      drop-shadow(0 0 18px rgba(var(--primary-rgb), 0.72));
   }
 
   /* Pattern B dimming: ONLY attach filter while actively dimming/paused (zero overhead during playback) */
@@ -684,12 +687,12 @@
     -webkit-text-stroke: 0.025em rgba(78, 86, 96, 0.32);
   }
 
-  /* Lit neon tube character: single crisp GPU drop-shadow (3x faster than stacked filters) */
+  /* Lit neon tube character: boosted 2-pass title bloom (cached on static title layer for 60fps) */
   body.neon-mode .t-char.visible,
   body.neon-mode .t-char.t-kanji.visible {
     -webkit-text-stroke-color: var(--title-color);
     text-shadow: none;
-    filter: var(--neon-char-glow);
+    filter: var(--neon-title-glow);
   }
 
   /* Sequential neon ignition buzz (opacity-only steps to avoid per-frame filter re-rasterization) */
@@ -985,6 +988,51 @@
   body.neon-mode .notif-title {
     text-shadow: 0 0 9px rgba(var(--primary-rgb), 0.45);
   }
+
+  /* ==========================================
+     Hidden Mode Switch Toast ("DISCO!" / "NORMAL")
+     ========================================== */
+  #mode-toast {
+    position: absolute;
+    top: 42%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.88);
+    z-index: 19;
+    pointer-events: none;
+    padding: 10px 24px;
+    border-radius: 999px;
+    opacity: 0;
+    white-space: nowrap;
+    font-family: 'Roboto Mono Local', 'Roboto Mono', 'M PLUS 1 Local', 'M PLUS 1', sans-serif;
+    font-weight: 900;
+    font-size: 16px;
+    letter-spacing: 0.16em;
+    background: var(--ink);
+    color: var(--bg);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.34);
+    transition: opacity 220ms ease-out, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  #mode-toast.disco {
+    font-family: 'Roboto Mono Local', 'Roboto Mono', 'M PLUS 1 Local', 'M PLUS 1', sans-serif;
+    font-size: 22px;
+    letter-spacing: 0.18em;
+    background: rgba(0, 0, 0, 0.84);
+    color: var(--accent);
+    border: 1.5px solid var(--accent);
+    text-shadow:
+      0 0 8px rgba(var(--accent-rgb), 0.96),
+      0 0 18px rgba(var(--accent-rgb), 0.62);
+    box-shadow:
+      0 0 16px rgba(var(--accent-rgb), 0.72),
+      0 0 32px rgba(var(--primary-rgb), 0.36),
+      inset 0 0 12px rgba(var(--accent-rgb), 0.38);
+  }
+
+  #mode-toast.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
 </style>
 </head>
 <body>
@@ -1003,6 +1051,7 @@
 
 <div id="dap-root">
   <div id="longpress-bar"></div>
+  <div id="mode-toast" aria-live="polite"></div>
   <canvas id="spectrum-canvas"></canvas>
 
   <div id="title-stage">
@@ -1505,6 +1554,7 @@
     seeking: false,
     seekLockUntil: 0,
     suppressClickUntil: 0,
+    toastTimerId: null,
     lastPct: '',
     lastTimeStr: '',
     lastLeftR: '',
@@ -1515,6 +1565,7 @@
   const els = {
     root: document.getElementById('dap-root'),
     longpressBar: document.getElementById('longpress-bar'),
+    modeToast: document.getElementById('mode-toast'),
     canvas: document.getElementById('spectrum-canvas'),
     titleStage: document.getElementById('title-stage'),
     titleMover: document.getElementById('title-mover'),
@@ -1637,7 +1688,24 @@
     }
   }
 
-  function toggleNeonMode() {
+  function showModeToast(isNeon) {
+    if (!els.modeToast) return;
+    if (state.toastTimerId !== null) {
+      clearTimeout(state.toastTimerId);
+      state.toastTimerId = null;
+    }
+    els.modeToast.classList.remove('show', 'disco');
+    els.modeToast.textContent = isNeon ? 'DISCO!' : 'NORMAL';
+    if (isNeon) els.modeToast.classList.add('disco');
+    void els.modeToast.offsetWidth;
+    els.modeToast.classList.add('show');
+    state.toastTimerId = setTimeout(() => {
+      state.toastTimerId = null;
+      if (els.modeToast) els.modeToast.classList.remove('show');
+    }, 1150);
+  }
+
+  function toggleNeonMode(withToast) {
     state.neonMode = !state.neonMode;
     try {
       localStorage.setItem('miku_neon_mode', state.neonMode ? '1' : '0');
@@ -1662,6 +1730,9 @@
         revealLinesUpTo(Math.max(0, typer.lineEls.length - 1));
         positionCursor();
       }
+    }
+    if (withToast === true) {
+      showModeToast(state.neonMode);
     }
   }
 
@@ -3207,6 +3278,7 @@
     lastY: 0,
     onControls: false,
     onButton: false,
+    onPlayBtn: false,
     inSwipeZone: false,
     mode: 'idle',
     longPressTimer: null,
@@ -3230,6 +3302,7 @@
 
     const onControls = Boolean(closestEl(target, '#controls'));
     const onButton = Boolean(closestEl(target, 'button'));
+    const onPlayBtn = Boolean(closestEl(target, '#btn-play'));
     const onOverlayScroll = Boolean(closestEl(target, '.ov-list'));
     const overlayOpen = isOverlayOpen();
 
@@ -3243,6 +3316,7 @@
     gesture.lastY = y;
     gesture.onControls = onControls;
     gesture.onButton = onButton;
+    gesture.onPlayBtn = onPlayBtn;
     gesture.inSwipeZone = isInSwipeZone(y);
     gesture.mode = 'idle';
     gesture.longPressFired = false;
@@ -3256,33 +3330,45 @@
       gesture.longPressTimer = setTimeout(() => {
         if (!gesture.active || gesture.mode !== 'idle') return;
         gesture.longPressFired = true;
-        gesture.active = false;
+        gesture.mode = 'longpress';
         els.longpressBar.classList.remove('charging');
-        state.suppressClickUntil = performance.now() + 350;
+        state.suppressClickUntil = performance.now() + 500;
         openSettingsOverlay();
       }, 500);
+    } else if (!overlayOpen && onPlayBtn) {
+      // Hidden mode: 600ms long-press on Play/Pause toggles Neon Mode ("DISCO!" / "NORMAL")
+      gesture.longPressTimer = setTimeout(() => {
+        if (!gesture.active || gesture.mode !== 'idle') return;
+        gesture.longPressFired = true;
+        gesture.mode = 'longpress';
+        state.suppressClickUntil = performance.now() + 500;
+        toggleNeonMode(true);
+      }, 600);
     }
   }
 
   function handleGestureMove(x, y, rawEvent) {
-    if (!gesture.active) return;
+    if (!gesture.active || gesture.mode === 'longpress') return;
     gesture.lastX = x;
     gesture.lastY = y;
     const dx = x - gesture.startX;
     const dy = y - gesture.startY;
     const dist = Math.hypot(dx, dy);
 
-    if (dist > 22) {
+    if (dist > (gesture.onPlayBtn ? 16 : 22)) {
       cancelLongPress();
     }
 
     if (gesture.mode === 'idle') {
-      // Horizontal slide on pill controls -> Seek mode (responsive 6px threshold)
-      if (gesture.onControls && !isOverlayOpen() && Math.abs(dx) >= 6 && Math.abs(dx) >= Math.abs(dy) * 0.85) {
+      // Horizontal slide on pill controls -> Seek mode (slightly larger threshold on Play btn so long-press never jitter-cancels)
+      const seekThresh = gesture.onPlayBtn ? 12 : 6;
+      if (gesture.onControls && !isOverlayOpen() && Math.abs(dx) >= seekThresh && Math.abs(dx) >= Math.abs(dy) * 0.85) {
+        cancelLongPress();
         gesture.mode = 'seek';
         state.seeking = true;
         els.controls.classList.add('seeking');
       } else if (Math.abs(dy) >= 16 && Math.abs(dy) > Math.abs(dx) * 1.15) {
+        cancelLongPress();
         gesture.mode = 'vswipe';
       }
     }
@@ -3310,9 +3396,14 @@
     gesture.mode = 'idle';
     gesture.touchId = null;
     gesture.pointerId = null;
+    gesture.onPlayBtn = false;
     cancelLongPress();
 
-    if (wasLongPress) return;
+    if (wasLongPress) {
+      // Extend click suppression right on finger lift so long-holding never triggers a stray play/pause tap
+      state.suppressClickUntil = performance.now() + 500;
+      return;
+    }
 
     // [1] Finish horizontal slide seek (commit even on edge touchcancel if user already dragged)
     if (wasMode === 'seek') {
